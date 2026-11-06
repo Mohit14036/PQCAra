@@ -5,9 +5,11 @@ unit, `vfu_pqc`, to the Ara RISC-V vector processor, with 29 custom `VPQC_*`
 vector opcodes. The full KeyGen / Encaps / Decaps flow runs as vector
 instructions on the real `lane.sv` datapath.
 
-For the architecture and data-flow overview, open
-[`MLKEM768_Ara_Architecture.html`](MLKEM768_Ara_Architecture.html) in a browser,
-or read [`hardware/tb/pqc/ARA_INTEGRATION.md`](hardware/tb/pqc/ARA_INTEGRATION.md).
+For a detailed walk-through of the architecture and the execution flow of a
+single VPQC instruction, read [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md).
+For the diagrams, open [`MLKEM768_Ara_Architecture.html`](MLKEM768_Ara_Architecture.html)
+in a browser. For a shorter integration summary, see
+[`hardware/tb/pqc/ARA_INTEGRATION.md`](hardware/tb/pqc/ARA_INTEGRATION.md).
 
 ## Prerequisites
 
