@@ -29,6 +29,19 @@ hardware/tb/pqc/                      lane-level testbenches + run_lane_sim.sh
 kyber_kem_hardware/kyber_package/     standalone Kyber RTL, reference, vectors, scripts
 ```
 
+## 0. Guided demo (start here)
+
+Shows the ML-KEM-768 input/output contract, the actual input and expected
+output bytes for one NIST KAT vector, a live RTL run, and a negative control
+that deliberately fails to prove the comparison is real:
+
+```bash
+cd kyber_kem_hardware/kyber_package
+python3 scripts/demo_mlkem.py 0        # any index 0..99
+```
+
+Needs only `iverilog`. Takes about a minute.
+
 ## 1. Standalone primitive block tests (Icarus)
 
 Behavioral checks of each primitive block (Keccak, NTT, Montgomery, …) against
