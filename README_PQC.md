@@ -142,3 +142,92 @@ cd -
 | Lane op tests (5 ops) | Verilator, real `lane.sv` | PASS, bit-exact |
 | NIST KAT 100 — real lane (3-stage) | Verilator, real `lane.sv` | 100 / 100 PASS |
 | Ara `riscv-tests` regression | Verilator | 272 / 272 PASS |
+
+## Metrics
+
+### Code added
+
+Measured with `git diff --numstat` against `upstream/main` (the point this
+fork branched from).
+
+| File | Lines added | Lines removed |
+|---|---:|---:|
+| `hardware/src/lane/vfu_pqc.sv` (new file) | 411 | 0 |
+| `hardware/src/lane/operand_queues_stage.sv` | 73 | 1 |
+| `hardware/src/lane/lane_sequencer.sv` | 54 | 3 |
+| `hardware/src/lane/vector_fus_stage.sv` | 49 | 0 |
+| `hardware/src/lane/operand_requester.sv` | 44 | 6 |
+| `hardware/src/lane/lane.sv` | 41 | 0 |
+| `hardware/include/ara_pkg.sv` | 40 | 5 |
+| `Bender.yml` | 28 | 0 |
+| `hardware/src/ara_sequencer.sv` | 15 | 0 |
+| `hardware/src/ara.sv` | 3 | 0 |
+| **Total touching Ara's own RTL** | **758** | **15** |
+
+Plus, outside Ara's core tree:
+
+| Area | Lines / files |
+|---|---:|
+| 26 Kyber primitive blocks (`hardware/src/pqc/*.v`) | 2,790 lines |
+| Lane-level testbenches (`hardware/tb/pqc/*.sv`) | 2,327 lines |
+| Standalone Kyber package RTL (`kyber_kem_hardware/kyber_package/verilog/*.v`, 34 files) | 4,168 lines |
+
+The integration itself — the part that teaches Ara's lane datapath about
+`VFU_Pqc` — is under 800 added lines across 9 existing files plus one new
+411-line functional unit. It does not touch `ara_dispatcher.sv` (see the
+"known gaps" note below and [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md) §2).
+
+### Cycle counts (real `lane.sv`, Verilator, `NrLanes=2`, `VLEN=65536`)
+
+Measured on NIST KAT vector 0; varies by ≤0.04% across vectors (see
+[`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md) §9 for why — it's rejection
+sampling against a public seed, not a secret-dependent timing channel).
+
+| Stage | Vector instructions | PQC-unit busy cycles | cycles/instr |
+|---|---:|---:|---:|
+| KeyGen | 58 | 20,808 | 359 |
+| Encaps | 61 | 22,090 | 362 |
+| Decaps | 77 | 30,624 | 398 |
+| **Full round trip** | **196** | **73,522** | — |
+
+These are **serialized latencies** (one instruction dispatched, awaited, then
+the next issued — no pipelined overlap), not a throughput figure. No
+synthesis has been run, so there is no clock frequency and therefore no
+defensible ops/second number; see §9 of the architecture doc for the full set
+of caveats (unmeasured pipelined issue, `vle`/`vse` modeled rather than real,
+single-lane only).
+
+### Known gaps
+
+- **No RISC-V instruction encoding or `ara_dispatcher.sv` decode** for the 29
+  `VPQC_*` opcodes — the integration is real from the vector sequencer down,
+  but nothing turns a 32-bit instruction word into a PQC dispatch yet. You
+  cannot run this from compiled C today.
+- **No synthesis** — no area, power or timing data exists.
+- **No masking or reduction support** on `VFU_Pqc` operand requests.
+- **Pipelined issue depth (`PqcInsnQueueDepth = 4`) is unexercised** by the
+  cycle counts above.
+- The two tampered-ciphertext KAT checks both land in the ciphertext's
+  960-byte `u` region; the 128-byte `v` region is never tampered despite the
+  testbench's "tampered v-part" label.
+
+Full detail on all of these: [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md) §11.
+
+## References
+
+- **FIPS 203**, *Module-Lattice-Based Key-Encapsulation Mechanism Standard*,
+  NIST, 2024 — the ML-KEM-768 specification this RTL implements.
+- **NIST SP 800-90A**, *Recommendation for Random Number Generation Using
+  Deterministic Random Bit Generators* — the AES-256 CTR-DRBG (no derivation
+  function) used by `gen_nist_kat_100.py` to generate the 100 Known-Answer-Test
+  seeds, matching the procedure NIST's own KAT tooling uses.
+- [`kyber-py`](https://github.com/GiacomoPope/kyber-py) 1.2.0 — the pure-Python
+  FIPS 203 reference implementation the expected KAT outputs are checked
+  against (an implementation independent of this RTL).
+- `pycryptodome` 3.23.0 — supplies the AES-256 primitive the CTR-DRBG is built
+  on.
+- Icarus Verilog 11.0 (`-g2012`) and Verilator 5.047 — the two simulators used
+  throughout; see the Prerequisites table above.
+- [Ara](https://github.com/pulp-platform/ara) — the base RISC-V vector
+  processor this work is integrated into; see the root
+  [`README.md`](README.md) for the upstream project's own publications.
