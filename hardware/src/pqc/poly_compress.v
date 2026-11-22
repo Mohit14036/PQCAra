@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // poly_compress.v -- matches ref/poly.c's poly_compress() EXACTLY for
 // KYBER_POLYCOMPRESSEDBYTES == 128 (the K=3/Kyber-768 default):
@@ -21,7 +22,7 @@
 // for this cheap arithmetic (unlike Montgomery/Barrett reduction, this
 // needs no shared multiplier core to make sense to time-share).
 
-module poly_compress (
+module poly_compress_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -104,4 +105,72 @@ module poly_compress (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_COMPRESS (pqc_config.vh) selects the implementation:
+//   0 : poly_compress_serial -- the original datapath, one 8-coefficient group per cycle (32 cycles).
+//   1 : poly_compress_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs. _par replicates the per-coefficient
+// constant multiply for every coefficient, which synthesis maps onto
+// hundreds to thousands of hardware multipliers; see PQC_OPTIMIZATION.md.
+// ---------------------------------------------------------------------------
+
+module poly_compress (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] coeffs_in,
+    output wire [1023:0] bytes_out,
+    output wire          done
+);
+  generate
+    if (`PQC_COMPRESS == 0) begin : g_serial
+      poly_compress_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .coeffs_in(coeffs_in), .bytes_out(bytes_out), .done(done));
+    end else begin : g_par
+      poly_compress_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .coeffs_in(coeffs_in), .bytes_out(bytes_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module poly_compress_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] coeffs_in,
+    output reg  [1023:0] bytes_out,
+    output reg            done
+);
+  localparam KYBER_Q = 16'sd3329;
+  function automatic [3:0] compress4;
+    input signed [15:0] u_in;
+    reg signed [15:0] u_pos;
+    reg [31:0] d0;
+    begin
+      u_pos = (u_in[15]) ? (u_in + KYBER_Q) : u_in;
+      d0 = ({16'b0, u_pos} << 4);
+      d0 = d0 + 32'd1665;
+      d0 = d0 * 32'd80635;
+      d0 = d0 >> 28;
+      compress4 = d0[3:0];
+    end
+  endfunction
+  wire [1023:0] comb;
+  genvar gc;
+  generate
+    for (gc = 0; gc < 256; gc = gc + 1) begin : g_c
+      assign comb[4*gc +: 4] = compress4(coeffs_in[16*gc +: 16]);
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        bytes_out <= comb;
+      end
+    end
+  end
 endmodule

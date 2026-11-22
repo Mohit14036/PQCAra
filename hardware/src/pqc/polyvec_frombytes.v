@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // polyvec_frombytes.v -- matches ref/poly.c's poly_frombytes() (called
 // 3x by ref/polyvec.c's polyvec_frombytes()) for K=3: inverse of
@@ -9,7 +10,7 @@
 // One group of 3 input bytes (-> 2 coefficients) per cycle, 128 groups
 // per polynomial x 3 polynomials = 384 cycles total.
 
-module polyvec_frombytes (
+module polyvec_frombytes_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -90,4 +91,64 @@ module polyvec_frombytes (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_PACK (pqc_config.vh) selects the implementation:
+//   0 : polyvec_frombytes_serial -- the original datapath, one 3-byte group per cycle (384 cycles + per-poly stores).
+//   1 : polyvec_frombytes_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs; _par trades area for latency.
+// ---------------------------------------------------------------------------
+
+module polyvec_frombytes (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [9215:0] bytes_in,
+    output wire [4095:0] a0_out, a1_out, a2_out,
+    output wire          done
+);
+  generate
+    if (`PQC_PACK == 0) begin : g_serial
+      polyvec_frombytes_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .bytes_in(bytes_in), .a0_out(a0_out), .a1_out(a1_out), .a2_out(a2_out), .done(done));
+    end else begin : g_par
+      polyvec_frombytes_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .bytes_in(bytes_in), .a0_out(a0_out), .a1_out(a1_out), .a2_out(a2_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module polyvec_frombytes_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [9215:0] bytes_in,
+    output reg  [4095:0] a0_out, a1_out, a2_out,
+    output reg            done
+);
+  wire [4095:0] comb [0:2];
+  genvar gp, gg;
+  generate
+    for (gp = 0; gp < 3; gp = gp + 1) begin : g_p
+      for (gg = 0; gg < 128; gg = gg + 1) begin : g_g
+        wire [7:0] b0 = bytes_in[8*(384*gp + 3*gg + 0) +: 8];
+        wire [7:0] b1 = bytes_in[8*(384*gp + 3*gg + 1) +: 8];
+        wire [7:0] b2 = bytes_in[8*(384*gp + 3*gg + 2) +: 8];
+        assign comb[gp][16*(2*gg+0) +: 16] = {4'b0, b1[3:0], b0};
+        assign comb[gp][16*(2*gg+1) +: 16] = {4'b0, b2, b1[7:4]};
+      end
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        a0_out <= comb[0];
+        a1_out <= comb[1];
+        a2_out <= comb[2];
+      end
+    end
+  end
 endmodule

@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 // =============================================================
 // poly_cbd_eta2.v -- centered binomial distribution sampler, eta=2.
 // Matches ref/cbd.c's cbd2(): consumes 128 bytes (2*KYBER_N/4) of
@@ -13,7 +14,7 @@
 //   for j in 0..7: a = d[4j+1:4j], b = d[4j+3:4j+2]; coeff = a - b
 // =============================================================
 
-module poly_cbd_eta2 (
+module poly_cbd_eta2_serial (
     input  wire         clk,
     input  wire         rst_n,
     input  wire         start_i,
@@ -70,4 +71,62 @@ module poly_cbd_eta2 (
         end
     end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_PACK (pqc_config.vh) selects the implementation:
+//   0 : poly_cbd_eta2_serial -- the original datapath, one 32-bit word (8 coefficients) per cycle (32 cycles).
+//   1 : poly_cbd_eta2_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs; _par trades area for latency.
+// ---------------------------------------------------------------------------
+
+module poly_cbd_eta2 (
+    input  wire         clk,
+    input  wire         rst_n,
+    input  wire         start_i,
+    input  wire [1023:0] buf_in,
+    output wire [4095:0] coeffs_out,
+    output wire          done
+);
+  generate
+    if (`PQC_PACK == 0) begin : g_serial
+      poly_cbd_eta2_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .buf_in(buf_in), .coeffs_out(coeffs_out), .done(done));
+    end else begin : g_par
+      poly_cbd_eta2_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .buf_in(buf_in), .coeffs_out(coeffs_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module poly_cbd_eta2_par (
+    input  wire         clk,
+    input  wire         rst_n,
+    input  wire         start_i,
+    input  wire [1023:0] buf_in,
+    output reg  [4095:0] coeffs_out,
+    output reg           done
+);
+  wire [4095:0] comb;
+  genvar gw, gj;
+  generate
+    for (gw = 0; gw < 32; gw = gw + 1) begin : g_w
+      wire [31:0] t = buf_in[32*gw +: 32];
+      wire [31:0] d = (t & 32'h55555555) + ((t >> 1) & 32'h55555555);
+      for (gj = 0; gj < 8; gj = gj + 1) begin : g_j
+        wire signed [15:0] a = $signed({14'd0, d[4*gj+1 -: 2]});
+        wire signed [15:0] b = $signed({14'd0, d[4*gj+3 -: 2]});
+        assign comb[16*(8*gw+gj) +: 16] = a - b;
+      end
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        coeffs_out <= comb;
+      end
+    end
+  end
 endmodule

@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // polyvec_tobytes.v -- matches ref/polyvec.c's polyvec_tobytes() for
 // K=3: three back-to-back poly_tobytes() serializations (12-bit/coeff,
@@ -8,7 +9,7 @@
 // One group of 2 coefficients (-> 3 output bytes) per cycle, 128
 // groups per polynomial x 3 polynomials = 384 cycles total.
 
-module polyvec_tobytes (
+module polyvec_tobytes_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -101,4 +102,71 @@ module polyvec_tobytes (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_PACK (pqc_config.vh) selects the implementation:
+//   0 : polyvec_tobytes_serial -- the original datapath, one 2-coefficient group per cycle (384 cycles).
+//   1 : polyvec_tobytes_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs; _par trades area for latency.
+// ---------------------------------------------------------------------------
+
+module polyvec_tobytes (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] a0_in, a1_in, a2_in,
+    output wire [9215:0] bytes_out,
+    output wire          done
+);
+  generate
+    if (`PQC_PACK == 0) begin : g_serial
+      polyvec_tobytes_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .a0_in(a0_in), .a1_in(a1_in), .a2_in(a2_in), .bytes_out(bytes_out), .done(done));
+    end else begin : g_par
+      polyvec_tobytes_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .a0_in(a0_in), .a1_in(a1_in), .a2_in(a2_in), .bytes_out(bytes_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module polyvec_tobytes_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] a0_in, a1_in, a2_in,
+    output reg  [9215:0] bytes_out,
+    output reg            done
+);
+  localparam KYBER_Q = 16'sd3329;
+  function automatic [11:0] posrep;
+    input signed [15:0] u_in;
+    reg [15:0] t;
+    begin
+      t = u_in[15] ? (u_in + KYBER_Q) : u_in;
+      posrep = t[11:0];
+    end
+  endfunction
+  wire [4095:0] av [0:2];
+  assign av[0] = a0_in; assign av[1] = a1_in; assign av[2] = a2_in;
+  wire [9215:0] comb;
+  genvar gp, gg;
+  generate
+    for (gp = 0; gp < 3; gp = gp + 1) begin : g_p
+      for (gg = 0; gg < 128; gg = gg + 1) begin : g_g
+        wire [11:0] t0 = posrep(av[gp][16*(2*gg+0) +: 16]);
+        wire [11:0] t1 = posrep(av[gp][16*(2*gg+1) +: 16]);
+        assign comb[8*(384*gp + 3*gg) +: 24] = {t1[11:4], t1[3:0], t0[11:8], t0[7:0]};
+      end
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        bytes_out <= comb;
+      end
+    end
+  end
 endmodule

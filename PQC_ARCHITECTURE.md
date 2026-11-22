@@ -107,8 +107,8 @@ which are handled differently.
 
 ## 4. Two operand classes
 
-The 29 opcodes split into two groups, because their arithmetic has different
-shapes.
+The 29 opcodes split into three groups, because their arithmetic has
+different shapes.
 
 **(a) Elementwise** — `VPQC_MONTMUL`, `VPQC_BARRETT`
 
@@ -137,6 +137,15 @@ words into an internal buffer, **runs** the primitive once, then **writes out**
 
 The internal buffers are `bufA`, `bufB` and `outbuf`, each 12288 bits = **192
 words = 3 polynomials**, which is the largest operand any opcode needs.
+
+**(c) Streaming** — `VPQC_REDUCE`, `TOMONT`, `PADD`, `PSUB` (when
+`PQC_STREAM=1`, the default)
+
+These are per-coefficient operations on a whole polynomial, so nothing needs to
+be collected first. In the `STREAM` state each 64-bit word (four coefficients)
+is transformed and written back in the **same cycle** it arrives, overlapping
+operand read, compute and write-back. A polynomial takes ~64 cycles instead of
+64 + 256 + 64. See [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
 
 ---
 
@@ -269,6 +278,7 @@ instruction in the scoreboard and releasing any dependent instruction.
 | `LAUNCH` | one-cycle bubble; fires the primitive's start pulse | always (1 cycle) |
 | `COMPUTE_WAIT` | the selected primitive runs; result → `outbuf` | `comp_done` |
 | `SCATTER` | writes `n_out` words to `vd` | `elem_cnt == n_out-1` |
+| `STREAM` | streaming ops: 1 word in, transformed, 1 word out per cycle | `elem_cnt == n_in-1` with write granted |
 | `DONE_ST` | raises `pqc_vinsn_done_o` | always (1 cycle) |
 
 ---
@@ -401,16 +411,21 @@ same time.
 ## 9. Measured performance
 
 Real `lane.sv` under Verilator 5.047, `NrLanes = 2`, `VLEN = 65536`, NIST KAT
-vector 0:
+vector 0. "Original" is the fully serial datapath; "default" is the shipped
+configuration in `hardware/include/pqc_config.vh`:
 
-| Stage | Vector instrs | PQC-unit busy cycles | cycles/instr |
-|---|---:|---:|---:|
-| KeyGen | 58 | 20,808 | 359 |
-| Encaps | 61 | 22,090 | 362 |
-| Decaps | 77 | 30,624 | 398 |
-| **KeyGen + Encaps + Decaps** | **196** | **73,522** | — |
+| Stage | Vector instrs | Original cycles | cycles/instr | **Default cycles** | cycles/instr |
+|---|---:|---:|---:|---:|---:|
+| KeyGen | 58 | 20,808 | 359 | **9,553** | 165 |
+| Encaps | 61 | 22,090 | 362 | **10,449** | 171 |
+| Decaps | 77 | 30,624 | 398 | **13,248** | 172 |
+| **KeyGen + Encaps + Decaps** | **196** | **73,522** | — | **33,250** | — |
 
-Across vectors 0, 1, 2, 7, 42 and 99 the KeyGen figure spans 20,808–20,816 — a
+How the default was reached — profiling, the parallelism and scheduling
+techniques applied to each opcode, 25 measured configurations, and per-block
+area — is in [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
+
+On the original datapath, across vectors 0, 1, 2, 7, 42 and 99 the KeyGen figure spans 20,808–20,816 — a
 spread of 8 cycles (0.04%). The variation is entirely in `VPQC_REJ`, which needs
 a data-dependent number of XOF squeezes to fill Â. Â derives from the **public**
 seed ρ, so the only data-dependent timing in the design depends on public data;
@@ -476,9 +491,11 @@ Seven independent reasons the KAT test is not fooling itself:
 ## 11. Known gaps
 
 - **No instruction encoding or dispatcher decode** (§2). This is the big one.
-- **No synthesis.** No area, power, timing or frequency data exists. The spatial
-  design — ~26 primitive blocks all instantiated, plus three 12288-bit buffers —
-  is area-hungry by construction and is the obvious thing to attack.
+- **No timing closure.** Per-block area and logic depth exist (Yosys, ECP5;
+  [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md) §6), but there is no
+  place-and-route timing, power or ASIC data. The blocks that remain serial keep
+  dynamically indexed 256-entry register-file copies of their operands, which
+  dominate their area and are hard to route; that is the next thing to attack.
 - **No masking or reduction support** for `VFU_Pqc` operand requests.
 - **Pipelined issue unmeasured** (§9).
 - **The two tampered-ciphertext tests both hit the same region.** The generator
@@ -488,3 +505,7 @@ Seven independent reasons the KAT test is not fooling itself:
   both cases tested, but coverage is narrower than the output claims. Moving the
   second flip to ~byte 1000 would genuinely widen it.
 - **Single-lane results only** (§9).
+- **Data movement now dominates.** The default runs at 1.5× the floor set by
+  moving every operand through the one-word-per-cycle VRF port; fusing
+  `SHAKE128_XOF` with `REJ` is the largest remaining step
+  ([`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md) §7).

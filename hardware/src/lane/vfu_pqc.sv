@@ -27,6 +27,15 @@
 //     CBD consumes a full 128-byte PRF block -- and scatters n_out words
 //     back. The per-op word counts are defined by the n_in()/n_out() tables
 //     below, which also drive how many operands the operand requester fetches.
+//   - Streaming ops (VPQC_REDUCE, TOMONT, PADD, PSUB when PQC_STREAM=1):
+//     purely per-coefficient, so each 64-bit word is transformed and
+//     written back in the same cycle it arrives, overlapping operand read,
+//     compute and write-back instead of gathering a whole polynomial first.
+//
+// Performance options (PQC_NTT_BF, PQC_KECCAK_R, PQC_BM_G, PQC_STREAM) are
+// set in pqc_config.vh; they change latency and area, never results.
+
+`include "pqc_config.vh"
 
 module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
     parameter int unsigned NrLanes = 4,
@@ -88,6 +97,28 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
 
   wire [63:0] montmul_word  = {mont_result[3], mont_result[2], mont_result[1], mont_result[0]};
   wire [63:0] barrett_word  = {barrett_result[3], barrett_result[2], barrett_result[1], barrett_result[0]};
+
+  // Streaming datapath: the per-coefficient poly ops on one 64-bit word.
+  // VPQC_REDUCE reuses barrett_word above (poly_reduce = barrett_reduce on
+  // every coefficient). TOMONT is fqmul(a, 2^32 mod q); PADD / PSUB are
+  // plain int16 add / subtract, as in the reference.
+  localparam signed [15:0] TOMONT_F = 16'sd1353;
+  wire signed [15:0] tomont_result [0:3];
+  wire [63:0] padd_word, psub_word;
+  generate
+    for (gi = 0; gi < 4; gi = gi + 1) begin : g_stream
+      wire signed [31:0] tomont_prod = $signed(pqc_operand_i[0][16*gi +: 16]) * TOMONT_F;
+      montgomery_reduce u_tomont (.a(tomont_prod), .r(tomont_result[gi]));
+      assign padd_word[16*gi +: 16] = pqc_operand_i[0][16*gi +: 16] + pqc_operand_i[1][16*gi +: 16];
+      assign psub_word[16*gi +: 16] = pqc_operand_i[0][16*gi +: 16] - pqc_operand_i[1][16*gi +: 16];
+    end
+  endgenerate
+  wire [63:0] tomont_word = {tomont_result[3], tomont_result[2], tomont_result[1], tomont_result[0]};
+
+  function automatic logic is_stream_op(ara_op_e op);
+    is_stream_op = (`PQC_STREAM != 0) &&
+                   (op inside {VPQC_REDUCE, VPQC_TOMONT, VPQC_PADD, VPQC_PSUB});
+  endfunction
 
   // ---------------------------------------------------------------
   // Op table: words (64-bit ELEN) gathered per operand stream and words
@@ -159,7 +190,7 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
 
   // FSM / latched instruction state declared first (used by start decode)
   localparam IDLE = 3'd0, EW_RUN = 3'd1, GATHER = 3'd2, COMPUTE_WAIT = 3'd3,
-             SCATTER = 3'd4, DONE_ST = 3'd5, LAUNCH = 3'd6;
+             SCATTER = 3'd4, DONE_ST = 3'd5, LAUNCH = 3'd6, STREAM = 3'd7;
   reg [2:0] state_q, state_d;
   reg [7:0] elem_cnt;
   ara_op_e op_q;
@@ -222,14 +253,25 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
                  .coeffs_in(bufA[4095:0]), .coeffs_out(ntt_out), .done(ntt_done));
   ntt_inv u_intt (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_INVNTT),
                   .coeffs_in(bufA[4095:0]), .coeffs_out(intt_out), .done(intt_done));
-  poly_barrett_pass u_red (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_REDUCE),
-                  .coeffs_in(bufA[4095:0]), .coeffs_out(red_out), .done(red_done));
-  poly_tomont u_tom (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_TOMONT),
-                  .coeffs_in(bufA[4095:0]), .coeffs_out(tom_out), .done(tom_done));
-  poly_add u_padd (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_PADD),
-                  .a_in(bufA[4095:0]), .b_in(bufB[4095:0]), .coeffs_out(padd_out), .done(padd_done));
-  poly_sub u_psub (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_PSUB),
-                  .a_in(bufA[4095:0]), .b_in(bufB[4095:0]), .coeffs_out(psub_out), .done(psub_done));
+  // With PQC_STREAM the per-coefficient ops never take the gather path, so
+  // their whole-polynomial blocks are not built at all.
+  generate
+    if (`PQC_STREAM == 0) begin : g_poly_blocks
+      poly_barrett_pass u_red (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_REDUCE),
+                      .coeffs_in(bufA[4095:0]), .coeffs_out(red_out), .done(red_done));
+      poly_tomont u_tom (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_TOMONT),
+                      .coeffs_in(bufA[4095:0]), .coeffs_out(tom_out), .done(tom_done));
+      poly_add u_padd (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_PADD),
+                      .a_in(bufA[4095:0]), .b_in(bufB[4095:0]), .coeffs_out(padd_out), .done(padd_done));
+      poly_sub u_psub (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_PSUB),
+                      .a_in(bufA[4095:0]), .b_in(bufB[4095:0]), .coeffs_out(psub_out), .done(psub_done));
+    end else begin : g_no_poly_blocks
+      assign red_out  = '0;  assign red_done  = 1'b0;
+      assign tom_out  = '0;  assign tom_done  = 1'b0;
+      assign padd_out = '0;  assign padd_done = 1'b0;
+      assign psub_out = '0;  assign psub_done = 1'b0;
+    end
+  endgenerate
 
   wire [4095:0] bm_out; wire bm_done;
   polyvec_basemul_acc u_bm (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_BASEMUL_ACC),
@@ -342,6 +384,9 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
   wire [7:0] nin_c   = n_in(op_q);
   wire [7:0] nout_c  = n_out(op_q);
 
+  // Stream handshake: one word consumed and one written in the same cycle.
+  wire stream_complete = gather_valid && pqc_result_gnt_i;
+
   wire is_ew_op = (vfu_operation_i.op == VPQC_MONTMUL) || (vfu_operation_i.op == VPQC_BARRETT);
 
   always @(posedge clk_i or negedge rst_ni) begin
@@ -358,6 +403,8 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
         elem_cnt <= elem_cnt + 8'd1;
       else if (state_q == SCATTER && pqc_result_gnt_i)
         elem_cnt <= elem_cnt + 8'd1;
+      else if (state_q == STREAM && stream_complete)
+        elem_cnt <= elem_cnt + 8'd1;
 
       if (state_q == GATHER && gather_valid) begin
         bufA[64*elem_cnt +: 64] <= pqc_operand_i[0];
@@ -373,9 +420,11 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
     case (state_q)
       IDLE: if (vfu_operation_valid_i) begin
         if (is_ew_op) state_d = EW_RUN;
+        else if (is_stream_op(vfu_operation_i.op)) state_d = STREAM;
         else if (vfu_operation_i.op >= VPQC_KECCAKPERM && vfu_operation_i.op <= VPQC_CMOV) state_d = GATHER;
       end
       EW_RUN: if (ew_run_complete) state_d = IDLE;
+      STREAM: if (stream_complete && elem_cnt == nin_c - 8'd1) state_d = DONE_ST;
       GATHER: if (gather_valid && elem_cnt == nin_c - 8'd1) state_d = LAUNCH;
       LAUNCH: state_d = COMPUTE_WAIT;
       COMPUTE_WAIT: if (comp_done) state_d = SCATTER;
@@ -392,12 +441,15 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
 
   assign pqc_operand_ready_o[0] =
       (state_q == EW_RUN) ? ew_run_complete :
-      (state_q == GATHER) ? gather_valid : 1'b0;
+      (state_q == GATHER) ? gather_valid :
+      (state_q == STREAM) ? stream_complete : 1'b0;
   assign pqc_operand_ready_o[1] =
       (state_q == EW_RUN && op_q == VPQC_MONTMUL) ? ew_run_complete :
-      (state_q == GATHER && uses_b) ? gather_valid : 1'b0;
+      (state_q == GATHER && uses_b) ? gather_valid :
+      (state_q == STREAM && uses_b) ? stream_complete : 1'b0;
 
   assign pqc_result_req_o = (state_q == EW_RUN && ew_run_operands_valid) ||
+                             (state_q == STREAM && gather_valid) ||
                              (state_q == SCATTER);
   assign pqc_result_id_o  = id_q;
   assign pqc_result_addr_o = vaddr_t'(vd_base_q + {56'd0, elem_cnt});
@@ -406,6 +458,10 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
   assign pqc_result_wdata_o =
       (op_q == VPQC_MONTMUL) ? montmul_word :
       (op_q == VPQC_BARRETT) ? barrett_word :
+      (state_q == STREAM && op_q == VPQC_REDUCE) ? barrett_word :
+      (state_q == STREAM && op_q == VPQC_TOMONT) ? tomont_word :
+      (state_q == STREAM && op_q == VPQC_PADD)   ? padd_word :
+      (state_q == STREAM && op_q == VPQC_PSUB)   ? psub_word :
       outbuf[64*elem_cnt +: 64];
 
 endmodule

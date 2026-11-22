@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // polyvec_decompress.v -- matches ref/polyvec.c's polyvec_decompress()
 // EXACTLY for KYBER_POLYVECCOMPRESSEDBYTES == K*320 (K=3):
@@ -16,7 +17,7 @@
 // One group of 5 input bytes (-> 4 output coefficients) per cycle, 64
 // groups per polynomial x 3 polynomials = 192 cycles total.
 
-module polyvec_decompress (
+module polyvec_decompress_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -126,4 +127,76 @@ module polyvec_decompress (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_COMPRESS (pqc_config.vh) selects the implementation:
+//   0 : polyvec_decompress_serial -- the original datapath, one 5-byte group per cycle (192 cycles + per-poly stores).
+//   1 : polyvec_decompress_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs. _par replicates the per-coefficient
+// constant multiply for every coefficient, which synthesis maps onto
+// hundreds to thousands of hardware multipliers; see PQC_OPTIMIZATION.md.
+// ---------------------------------------------------------------------------
+
+module polyvec_decompress (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [7679:0] bytes_in,
+    output wire [4095:0] r0_out, r1_out, r2_out,
+    output wire          done
+);
+  generate
+    if (`PQC_COMPRESS == 0) begin : g_serial
+      polyvec_decompress_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .bytes_in(bytes_in), .r0_out(r0_out), .r1_out(r1_out), .r2_out(r2_out), .done(done));
+    end else begin : g_par
+      polyvec_decompress_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .bytes_in(bytes_in), .r0_out(r0_out), .r1_out(r1_out), .r2_out(r2_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module polyvec_decompress_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [7679:0] bytes_in,
+    output reg  [4095:0] r0_out, r1_out, r2_out,
+    output reg            done
+);
+  localparam [15:0] KYBER_Q = 16'd3329;
+  function automatic signed [15:0] decompress10;
+    input [9:0] t_in;
+    reg [31:0] r32;
+    begin
+      r32 = ({22'b0, t_in} * {16'b0, KYBER_Q}) + 32'd512;
+      r32 = r32 >> 10;
+      decompress10 = $signed({1'b0, r32[14:0]});
+    end
+  endfunction
+  wire [4095:0] comb [0:2];
+  genvar gp, gg, gi;
+  generate
+    for (gp = 0; gp < 3; gp = gp + 1) begin : g_p
+      for (gg = 0; gg < 64; gg = gg + 1) begin : g_g
+        // 5 bytes hold four 10-bit values, least-significant first
+        wire [39:0] grp = bytes_in[8*(320*gp + 5*gg) +: 40];
+        for (gi = 0; gi < 4; gi = gi + 1) begin : g_i
+          assign comb[gp][16*(4*gg+gi) +: 16] = decompress10(grp[10*gi +: 10]);
+        end
+      end
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        r0_out <= comb[0];
+        r1_out <= comb[1];
+        r2_out <= comb[2];
+      end
+    end
+  end
 endmodule

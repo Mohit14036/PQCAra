@@ -315,6 +315,7 @@ module tb_lane_kem_program;
   endfunction
 
   longint unsigned pqc_cycles, n_instr, vmem_words;
+  bit prof = 0;   // +prof: print per-instruction latency
   integer disp_li;
   // like dispatch_and_wait but with a larger timeout and cycle accounting
   task exec(input ara_op_e op, input [4:0] vs2, input [4:0] vs1, input [4:0] vd,
@@ -339,6 +340,7 @@ module tb_lane_kem_program;
           if (disp_li == 4) pe_req_valid_i = 1'b0;
           if (pe_resp.vinsn_done[0]) begin
             pqc_cycles = pqc_cycles + disp_li + 1;
+            if (prof) $display("PROF %0s %0d", op.name(), disp_li + 1);
             disable wait_done;
           end
         end
@@ -618,6 +620,7 @@ module tb_lane_kem_program;
 
   initial begin
     if ($test$plusargs("dbg")) dbg = 1;
+    if ($test$plusargs("prof")) prof = 1;
     pqc_cycles = 0; n_instr = 0; vmem_words = 0; a_fails = 0; errs = 0;
     if (!$value$plusargs("vec=%s", vecfile)) vecfile = "vectors/vecs_kemtop/kem_vec_1.txt";
     fd = $fopen(vecfile, "r");

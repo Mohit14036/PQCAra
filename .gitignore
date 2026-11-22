@@ -24,6 +24,8 @@ build/
 trace_*
 mems
 *log
+# `*log` also matches the directory name `verilog`; keep the standalone RTL.
+!kyber_kem_hardware/kyber_package/verilog/
 uart
 .bender
 .dvt

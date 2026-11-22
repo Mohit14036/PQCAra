@@ -3,6 +3,9 @@
 # Usage: run_lane_sim.sh <tb_top> [--trace] [plusargs...]
 #   tb_top: tb_lane_vpqc_montmul | tb_lane_vpqc_pqc_full | tb_lane_kem_program
 # Build products go to $WORK (default /tmp/pqc_lane_sim/<tb_top>).
+# Performance configuration (see hardware/include/pqc_config.vh) is passed
+# as Verilator defines, e.g.
+#   PQC_DEFINES="+define+PQC_NTT_BF=8 +define+PQC_KECCAK_R=4" run_lane_sim.sh ...
 set -euo pipefail
 
 TB=${1:?usage: run_lane_sim.sh <tb_top> [--trace] [plusargs...]}; shift
@@ -37,11 +40,14 @@ DIVSQRT_SRCS=("$D/defs_div_sqrt_mvp.sv" "$D/iteration_div_sqrt_mvp.sv" "$D/contr
 
 # Rebuild only when sources are newer than the binary.
 BIN=$WORK/obj/$TB
-if [ ! -x "$BIN" ] || [ -n "$(find "$ARA/hardware/src" "$ARA/hardware/include" "$PQC" -newer "$BIN" -name '*.*v' -print -quit)" ]; then
+DEFINES=${PQC_DEFINES:-}
+STAMP=$WORK/obj/defines.txt
+if [ ! -x "$BIN" ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$DEFINES" ] ||
+   [ -n "$(find "$ARA/hardware/src" "$ARA/hardware/include" "$PQC" -newer "$BIN" \( -name '*.*v' -o -name '*.vh' \) -print -quit)" ]; then
   echo "building $TB ..."
   rm -rf "$WORK/obj"
   "$VERILATOR" --binary -Wno-fatal -Wno-ENUMVALUE -Wno-BLKANDNBLK -Wno-BLKLOOPINIT --timing -sv \
-    --error-limit 100 -j "$(nproc)" "${TRACE[@]}" --Mdir "$WORK/obj" -f "$WORK/filelist.f" \
+    --error-limit 100 -j "$(nproc)" "${TRACE[@]}" $DEFINES --Mdir "$WORK/obj" -f "$WORK/filelist.f" \
     "$PQC/stub_riscv_axi_pkg.sv" "$PQC/stub_cva6_config_pkg.sv" "$PQC/stub_serdiv.sv" \
     "$ARA/hardware/include/rvv_pkg.sv" "$DEPS/common_cells/src/cf_math_pkg.sv" \
     "${DIVSQRT_SRCS[@]}" "$DEPS/fpnew/src/fpnew_pkg.sv" \
@@ -50,6 +56,7 @@ if [ ! -x "$BIN" ] || [ -n "$(find "$ARA/hardware/src" "$ARA/hardware/include" "
     "$ARA/hardware/src/lane/vfu_pqc.sv" "$ARA/hardware/src/lane/lane.sv" \
     "$PQC/$TB.sv" --top-module "$TB" -o "$TB" > "$WORK/build.log" 2>&1 \
     || { tail -40 "$WORK/build.log"; exit 1; }
+  echo "$DEFINES" > "$STAMP"
 fi
 
 # Run from $WORK so any $dumpfile lands there; testbench plusargs are passed through.

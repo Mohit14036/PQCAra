@@ -268,14 +268,18 @@ module tb_lane_vpqc_pqc_full;
   reg           ref_keccak_start;
   wire [1599:0] ref_keccak_out;
   wire          ref_keccak_done;
-  keccak_f1600 ref_keccak (.clk(clk), .rst_n(rst_n), .start(ref_keccak_start),
+  // The references are pinned to the original datapaths (one Keccak round
+  // per cycle, the serial CBD walk) so that, whatever performance options
+  // the design under test is built with, it is checked against a different
+  // implementation rather than against a copy of itself.
+  keccak_f1600 #(.R(1)) ref_keccak (.clk(clk), .rst_n(rst_n), .start(ref_keccak_start),
                             .state_in(ref_keccak_in), .state_out(ref_keccak_out), .done(ref_keccak_done));
 
   reg  [1023:0] ref_cbd_in;
   reg           ref_cbd_start;
   wire [4095:0] ref_cbd_out;
   wire          ref_cbd_done;
-  poly_cbd_eta2 ref_cbd (.clk(clk), .rst_n(rst_n), .start_i(ref_cbd_start),
+  poly_cbd_eta2_serial ref_cbd (.clk(clk), .rst_n(rst_n), .start_i(ref_cbd_start),
                           .buf_in(ref_cbd_in), .coeffs_out(ref_cbd_out), .done(ref_cbd_done));
 
   // Real captured Kyber-768 (Q=3329, N=256) a/b polynomials, same file

@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "pqc_config.vh"
 // ntt_inv.v -- Kyber's inverse NTT (Gentleman-Sande, decimation-in-
 // frequency) plus the final Montgomery-factor scaling pass, matching
 // ref/ntt.c's invntt() EXACTLY:
@@ -17,11 +18,22 @@
 //   for(j = 0; j < 256; j++)
 //     r[j] = fqmul(r[j], f);   // f = 1441 = mont^2/128
 //
-// Reuses the single already-verified montgomery_reduce.v and
-// barrett_fixed.v cores, one butterfly (or one final-scale multiply)
-// per cycle, same real zetas[128] ROM as ntt_fwd.v.
+// NBF butterflies per cycle (parameter, power of two, 1..128), each with
+// its own instance of the verified montgomery_reduce.v and barrett_fixed.v
+// cores, then the final scaling pass at NBF coefficients per cycle. Same
+// zetas[128] ROM as ntt_fwd.v. A layer takes 128/NBF cycles, the scaling
+// pass 256/NBF.
+//
+// Butterflies are addressed by a flat index b = 0..127 within a layer so
+// one cycle's NBF butterflies may span several blocks. For layer l
+// (len L = 2 << l):
+//   block = b / L,  j = block*2L + (b mod L),  k = (128 >> l) - 1 - block
+// which visits the same (j, k) pairs as the reference loop (k = 127
+// counting down).
 
-module ntt_inv (
+module ntt_inv #(
+    parameter integer NBF = `PQC_NTT_BF
+) (
     input  wire         clk,
     input  wire         rst_n,
     input  wire         start_i,
@@ -69,35 +81,44 @@ module ntt_inv (
   reg signed [15:0] mem [0:255];
   localparam signed [15:0] F = 16'sd1441;
 
-  reg [8:0] len_r;
-  reg [8:0] start_r;
-  reg [8:0] j_r;
-  reg [7:0] k_r;         // 127 downto 1
-  reg [8:0] scale_j;     // final-pass index 0..255
+  reg [2:0] layer_r;   // 0..6, len = 2 << layer_r
+  reg [7:0] b_r;       // first butterfly of this cycle, steps by NBF
+  reg [8:0] scale_j;   // first coefficient of this cycle's scaling group
 
-  // butterfly datapath
-  wire signed [15:0] rj    = mem[j_r];
-  wire signed [15:0] rjl   = mem[j_r + len_r];
-  wire signed [15:0] zeta_cur = zetas[k_r];
-  wire signed [16:0] sum_ext   = rj + rjl;          // barrett_reduce(t + r[j+len])
-  wire signed [15:0] barrett_in = sum_ext[15:0];    // fits: both operands < q in magnitude
-  wire signed [15:0] barrett_out;
-  barrett i_barrett (.a(barrett_in), .r(barrett_out));
+  wire [8:0]         len_w = 9'd2 << layer_r;
+  wire [8:0]         bj  [0:NBF-1];
+  wire signed [15:0] blo [0:NBF-1];   // new r[j]
+  wire signed [15:0] bhi [0:NBF-1];   // new r[j+len]
+  wire signed [15:0] sco [0:NBF-1];   // scaled coefficient
+  genvar gb;
+  generate
+    for (gb = 0; gb < NBF; gb = gb + 1) begin : g_bf
+      wire [7:0] b   = b_r + gb;
+      wire [7:0] blk = b >> (layer_r + 3'd1);
+      wire [7:0] off = b & (len_w[7:0] - 8'd1);
+      wire [7:0] k   = (8'd128 >> layer_r) - 8'd1 - blk;
+      assign bj[gb]  = ({1'b0, blk} << (layer_r + 3'd2)) | {1'b0, off};
+      wire signed [15:0] rj   = mem[bj[gb]];
+      wire signed [15:0] rjl  = mem[bj[gb] + len_w];
+      wire signed [15:0] zeta = zetas[k];
+      wire signed [16:0] sum_ext = rj + rjl;          // barrett_reduce(t + r[j+len])
+      wire signed [15:0] barrett_in = sum_ext[15:0];
+      barrett i_barrett (.a(barrett_in), .r(blo[gb]));
+      wire signed [15:0] diff = rjl - rj;             // r[j+len] - t
+      wire signed [31:0] prod_bf = zeta * diff;
+      montgomery_reduce i_fqmul_bf (.a(prod_bf), .r(bhi[gb]));
 
-  wire signed [15:0] diff = rjl - rj;               // r[j+len] - t
-  wire signed [31:0] prod_bf = zeta_cur * diff;
-  wire signed [15:0] fqmul_bf;
-  montgomery_reduce i_fqmul_bf (.a(prod_bf), .r(fqmul_bf));
+      wire signed [15:0] scale_in = mem[scale_j + gb];
+      wire signed [31:0] prod_sc  = scale_in * F;
+      montgomery_reduce i_fqmul_sc (.a(prod_sc), .r(sco[gb]));
+    end
+  endgenerate
 
-  // final-scale datapath (separate fqmul instance, only active in SCALE state)
-  wire signed [15:0] scale_in = mem[scale_j];
-  wire signed [31:0] prod_sc  = scale_in * F;
-  wire signed [15:0] fqmul_sc;
-  montgomery_reduce i_fqmul_sc (.a(prod_sc), .r(fqmul_sc));
+  wire last_in_layer = (b_r == 8'd128 - NBF);
 
   typedef enum logic [1:0] {IDLE, RUN, SCALE, DONE} state_e;
   state_e state_q, state_d;
-  integer li;
+  integer li, bi;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -111,38 +132,27 @@ module ntt_inv (
           if (start_i) begin
             for (li = 0; li < 256; li = li + 1)
               mem[li] = coeffs_in[16*li +: 16];
-            len_r   <= 9'd2;
-            start_r <= 9'd0;
-            j_r     <= 9'd0;
-            k_r     <= 8'd127;
+            layer_r <= 3'd0;
+            b_r     <= 8'd0;
           end
         end
         RUN: begin
-          mem[j_r]       <= barrett_out;
-          mem[j_r+len_r] <= fqmul_bf;
-
-          if (j_r == start_r + len_r - 1) begin
-            if (start_r + (len_r << 1) >= 9'd256) begin
-              if (len_r == 9'd128) begin
-                scale_j <= 9'd0; // move to final scaling pass
-              end else begin
-                len_r   <= len_r << 1;
-                start_r <= 9'd0;
-                j_r     <= 9'd0;
-                k_r     <= k_r - 1;
-              end
-            end else begin
-              start_r <= start_r + (len_r << 1);
-              j_r     <= start_r + (len_r << 1);
-              k_r     <= k_r - 1;
-            end
+          for (bi = 0; bi < NBF; bi = bi + 1) begin
+            mem[bj[bi]]         <= blo[bi];
+            mem[bj[bi] + len_w] <= bhi[bi];
+          end
+          if (last_in_layer) begin
+            layer_r <= layer_r + 3'd1;
+            b_r     <= 8'd0;
+            if (layer_r == 3'd6) scale_j <= 9'd0;   // move to final scaling pass
           end else begin
-            j_r <= j_r + 1;
+            b_r <= b_r + NBF;
           end
         end
         SCALE: begin
-          mem[scale_j] <= fqmul_sc;
-          scale_j <= scale_j + 1;
+          for (bi = 0; bi < NBF; bi = bi + 1)
+            mem[scale_j + bi] <= sco[bi];
+          scale_j <= scale_j + NBF;
         end
         DONE: begin
           for (li = 0; li < 256; li = li + 1)
@@ -157,15 +167,10 @@ module ntt_inv (
   always @(*) begin
     state_d = state_q;
     case (state_q)
-      IDLE: if (start_i) state_d = RUN;
-      RUN: begin
-        if (j_r == start_r + len_r - 1 &&
-            start_r + (len_r << 1) >= 9'd256 &&
-            len_r == 9'd128)
-          state_d = SCALE;
-      end
-      SCALE: if (scale_j == 9'd255) state_d = DONE;
-      DONE: state_d = IDLE;
+      IDLE:  if (start_i) state_d = RUN;
+      RUN:   if (last_in_layer && layer_r == 3'd6) state_d = SCALE;
+      SCALE: if (scale_j == 9'd256 - NBF) state_d = DONE;
+      DONE:  state_d = IDLE;
       default: state_d = IDLE;
     endcase
   end

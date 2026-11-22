@@ -1,21 +1,24 @@
+`include "pqc_config.vh"
 // =============================================================
 // keccak_f1600.v -- Keccak-f[1600] permutation core
 //
-// One round per clock cycle: theta -> rho+pi -> chi -> iota,
-// looping through the 1600-bit state register for 24 rounds.
-// Matches the architecture diagram: State Register <-> theta ->
-// rho/pi -> chi -> iota -> (back to State Register), with a
-// round counter driving the round-constant ROM into iota.
+// R rounds per clock cycle (parameter R, a divisor of 24): R copies of
+// the round function theta -> rho+pi -> chi -> iota are chained
+// combinationally between state-register updates, so the permutation
+// takes 24/R cycles. R=1 is the classic iterative core with a single
+// round datapath; larger R trades area and critical-path length for
+// latency.
 //
 // State layout: state[x][y] is a 64-bit lane, x,y in 0..4
 // (the standard Keccak x,y,z coordinate convention).
 //
-// NOTE: round constants and rotation offsets below are transcribed
-// from the standard FIPS 202 / Keccak reference tables from memory.
-// Verify against FIPS 202 Appendix B before using in real hardware.
+// Round constants and rotation offsets are the FIPS 202 tables; the
+// block is checked against the SHA-3 / SHAKE known-answer tests.
 // =============================================================
 
-module keccak_f1600 (
+module keccak_f1600 #(
+    parameter integer R = `PQC_KECCAK_R
+) (
     input  wire            clk,
     input  wire            rst_n,
     input  wire            start,        // pulse: load state_in, begin 24 rounds
@@ -78,78 +81,59 @@ module keccak_f1600 (
         end
     endfunction
 
+        // -----------------------------------------------------------
+    // One Keccak-f[1600] round on the flat state.
+    // Lane (x,y) is state[(5*y + x)*64 +: 64].
     // -----------------------------------------------------------
-    // State register: 25 lanes of 64 bits, indexed lane[x][y]
-    // -----------------------------------------------------------
-    reg [63:0] lane [0:4][0:4];
-    reg [4:0]  round;   // 0..23
-
-    integer xi, yi;
-
-    // Unpack the flat 1600-bit vector into the lane array
-    task unpack_state;
-        input [1599:0] flat;
+    function automatic [1599:0] keccak_round;
+        input [1599:0] s;
+        input [63:0]   rcv;
+        reg [63:0] c [0:4];
+        reg [63:0] d [0:4];
+        reg [1599:0] th, pi, ch;
         integer x, y;
         begin
+            // theta
+            for (x = 0; x < 5; x = x + 1)
+                c[x] = s[(x)*64 +: 64] ^ s[(5+x)*64 +: 64] ^ s[(10+x)*64 +: 64] ^
+                       s[(15+x)*64 +: 64] ^ s[(20+x)*64 +: 64];
+            for (x = 0; x < 5; x = x + 1)
+                d[x] = c[(x+4)%5] ^ rotl64(c[(x+1)%5], 1);
             for (x = 0; x < 5; x = x + 1)
                 for (y = 0; y < 5; y = y + 1)
-                    lane[x][y] = flat[ (5*y + x)*64 +: 64 ];
-        end
-    endtask
-
-    // Pack the lane array back into a flat 1600-bit vector
-    task pack_state;
-        output [1599:0] flat;
-        integer x, y;
-        begin
+                    th[(5*y+x)*64 +: 64] = s[(5*y+x)*64 +: 64] ^ d[x];
+            // rho + pi: lane'[y][2x+3y mod 5] = rho(lane[x][y])
             for (x = 0; x < 5; x = x + 1)
                 for (y = 0; y < 5; y = y + 1)
-                    flat[ (5*y + x)*64 +: 64 ] = lane[x][y];
+                    pi[(5*((2*x+3*y)%5) + y)*64 +: 64] =
+                        rotl64(th[(5*y+x)*64 +: 64], rho_offset(x[2:0], y[2:0]));
+            // chi
+            for (x = 0; x < 5; x = x + 1)
+                for (y = 0; y < 5; y = y + 1)
+                    ch[(5*y+x)*64 +: 64] = pi[(5*y+x)*64 +: 64] ^
+                        ((~pi[(5*y+(x+1)%5)*64 +: 64]) & pi[(5*y+(x+2)%5)*64 +: 64]);
+            // iota
+            ch[63:0] = ch[63:0] ^ rcv;
+            keccak_round = ch;
         end
-    endtask
+    endfunction
 
     // -----------------------------------------------------------
-    // Combinational round function: theta -> rho+pi -> chi -> iota
+    // State register and R chained rounds
     // -----------------------------------------------------------
-    reg [63:0] c_col   [0:4];        // theta: column parity
-    reg [63:0] d_col   [0:4];
-    reg [63:0] theta_out [0:4][0:4];
-    reg [63:0] pi_out    [0:4][0:4]; // rho + pi combined
-    reg [63:0] chi_out   [0:4][0:4];
-    reg [63:0] iota_out  [0:4][0:4];
-
-    always @(*) begin
-        // ---- theta ----
-        for (xi = 0; xi < 5; xi = xi + 1)
-            c_col[xi] = lane[xi][0] ^ lane[xi][1] ^ lane[xi][2] ^ lane[xi][3] ^ lane[xi][4];
-        for (xi = 0; xi < 5; xi = xi + 1)
-            d_col[xi] = c_col[(xi+4)%5] ^ rotl64(c_col[(xi+1)%5], 1);
-        for (xi = 0; xi < 5; xi = xi + 1)
-            for (yi = 0; yi < 5; yi = yi + 1)
-                theta_out[xi][yi] = lane[xi][yi] ^ d_col[xi];
-
-        // ---- rho + pi ---- (rotate each lane, then permute position)
-        // pi: lane'[y][2x+3y mod 5] = rho(lane[x][y])
-        for (xi = 0; xi < 5; xi = xi + 1)
-            for (yi = 0; yi < 5; yi = yi + 1)
-                pi_out[yi][(2*xi + 3*yi) % 5] =
-                    rotl64(theta_out[xi][yi], rho_offset(xi, yi));
-
-        // ---- chi ---- (nonlinear mix within each row)
-        for (xi = 0; xi < 5; xi = xi + 1)
-            for (yi = 0; yi < 5; yi = yi + 1)
-                chi_out[xi][yi] = pi_out[xi][yi] ^
-                    ((~pi_out[(xi+1)%5][yi]) & pi_out[(xi+2)%5][yi]);
-
-        // ---- iota ---- (XOR round constant into lane[0][0] only)
-        for (xi = 0; xi < 5; xi = xi + 1)
-            for (yi = 0; yi < 5; yi = yi + 1)
-                iota_out[xi][yi] = chi_out[xi][yi];
-        iota_out[0][0] = chi_out[0][0] ^ rc[round];
-    end
+    reg  [1599:0] st_q;
+    reg  [4:0]    round;   // index of the first round evaluated this cycle
+    wire [1599:0] chain [0:R];
+    assign chain[0] = st_q;
+    genvar gr;
+    generate
+        for (gr = 0; gr < R; gr = gr + 1) begin : g_round
+            assign chain[gr+1] = keccak_round(chain[gr], rc[round + gr]);
+        end
+    endgenerate
 
     // -----------------------------------------------------------
-    // Control FSM: load on start, advance one round per clock,
+    // Control FSM: load on start, advance R rounds per clock,
     // done pulses for one cycle after round 23 completes.
     // -----------------------------------------------------------
     localparam IDLE = 2'd0, RUN = 2'd1, DONE = 2'd2;
@@ -165,26 +149,23 @@ module keccak_f1600 (
                 IDLE: begin
                     done <= 1'b0;
                     if (start) begin
-                        unpack_state(state_in);
+                        st_q      <= state_in;
                         round     <= 5'd0;
                         state_fsm <= RUN;
                     end
                 end
 
                 RUN: begin
-                    for (xi = 0; xi < 5; xi = xi + 1)
-                        for (yi = 0; yi < 5; yi = yi + 1)
-                            lane[xi][yi] <= iota_out[xi][yi];
-
-                    if (round == 5'd23) begin
+                    st_q <= chain[R];
+                    if (round == 5'd24 - R) begin
                         state_fsm <= DONE;
                     end else begin
-                        round <= round + 5'd1;
+                        round <= round + R;
                     end
                 end
 
                 DONE: begin
-                    pack_state(state_out);
+                    state_out <= st_q;
                     done      <= 1'b1;
                     state_fsm <= IDLE;
                 end

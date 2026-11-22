@@ -7,6 +7,9 @@ instructions on the real `lane.sv` datapath.
 
 For a detailed walk-through of the architecture and the execution flow of a
 single VPQC instruction, read [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md).
+For the performance work — profiling, the parallelism and scheduling
+optimizations applied to each algorithm, and the configuration table — read
+[`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
 For the diagrams, open [`MLKEM768_Ara_Architecture.html`](MLKEM768_Ara_Architecture.html)
 in a browser. For a shorter integration summary, see
 [`hardware/tb/pqc/ARA_INTEGRATION.md`](hardware/tb/pqc/ARA_INTEGRATION.md).
@@ -19,6 +22,7 @@ in a browser. For a shorter integration summary, see
 | Verilator | lane-level simulation of the real `lane.sv` | expected at `install/verilator/bin/verilator` (build with `make verilator` from the repo root, or point `$VERILATOR` at your own) |
 | Python 3 + `kyber-py` + `pycryptodome` | generating NIST KAT vectors | `pip install kyber-py pycryptodome` |
 | RISC-V GCC toolchain | full-chip `riscv-tests` regression only | `make toolchain-gcc` from the repo root |
+| Yosys (optional) | per-block area and logic depth (`synth_block_area.sh`) | e.g. from [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build); set `$YOSYS` if not on `PATH` |
 
 All commands below are run from the repository root.
 
@@ -27,7 +31,9 @@ All commands below are run from the repository root.
 ```
 hardware/src/lane/vfu_pqc.sv          the PQC vector functional unit
 hardware/src/pqc/*.v                  26 verified Kyber primitive blocks
-hardware/tb/pqc/                      lane-level testbenches + run_lane_sim.sh
+hardware/include/pqc_config.vh        performance options (defaults = recommended config)
+hardware/tb/pqc/                      lane-level testbenches + run_lane_sim.sh,
+                                      run_config_sweep.sh, synth_block_area.sh
 kyber_kem_hardware/kyber_package/     standalone Kyber RTL, reference, vectors, scripts
 ```
 
@@ -120,7 +126,30 @@ seq 0 99 | xargs -P"$(nproc)" -I{} sh -c \
   "\"$BIN\" \"+vec=$NIST/kat_vec_{}.txt\" | grep -q 'RESULT:.*PASS' && echo 'PASS {}' || echo 'FAIL {}'"
 ```
 
-## 7. Full-chip Ara regression (optional)
+## 7. Performance configurations
+
+The unit's parallelism is set at build time by six options in
+`hardware/include/pqc_config.vh` (butterflies per NTT cycle, Keccak rounds
+per cycle, basemul parallelism, streaming of per-coefficient ops, and two
+packing options). The defaults are the recommended configuration. Every option
+changes latency and area, never results. Details and the full measured table
+are in [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
+
+```bash
+NIST=$PWD/kyber_kem_hardware/kyber_package/vectors/vecs_kemtop_nist
+
+# another configuration; +prof prints every instruction's latency
+PQC_DEFINES="+define+PQC_NTT_BF=32" WORK=/tmp/pqc_cfg/bf32 \
+  bash hardware/tb/pqc/run_lane_sim.sh tb_lane_kem_program "+vec=$NIST/kat_vec_0.txt" +prof
+
+# build several configurations, check the NIST vectors, print the cycle table
+bash hardware/tb/pqc/run_config_sweep.sh
+
+# area and logic depth of one block (needs Yosys, e.g. OSS CAD Suite)
+bash hardware/tb/pqc/synth_block_area.sh ntt_fwd -DPQC_NTT_BF=16
+```
+
+## 8. Full-chip Ara regression (optional)
 
 Confirms the integration introduces no regressions in the base RVV test suite
 (requires the RISC-V GCC toolchain; takes a while):
@@ -152,7 +181,7 @@ fork branched from).
 
 | File | Lines added | Lines removed |
 |---|---:|---:|
-| `hardware/src/lane/vfu_pqc.sv` (new file) | 411 | 0 |
+| `hardware/src/lane/vfu_pqc.sv` (new file) | 467 | 0 |
 | `hardware/src/lane/operand_queues_stage.sv` | 73 | 1 |
 | `hardware/src/lane/lane_sequencer.sv` | 54 | 3 |
 | `hardware/src/lane/vector_fus_stage.sv` | 49 | 0 |
@@ -162,19 +191,20 @@ fork branched from).
 | `Bender.yml` | 28 | 0 |
 | `hardware/src/ara_sequencer.sv` | 15 | 0 |
 | `hardware/src/ara.sv` | 3 | 0 |
-| **Total touching Ara's own RTL** | **758** | **15** |
+| `hardware/include/pqc_config.vh` (new file) | 69 | 0 |
+| **Total touching Ara's own RTL** | **883** | **15** |
 
 Plus, outside Ara's core tree:
 
 | Area | Lines / files |
 |---|---:|
-| 26 Kyber primitive blocks (`hardware/src/pqc/*.v`) | 2,790 lines |
-| Lane-level testbenches (`hardware/tb/pqc/*.sv`) | 2,327 lines |
-| Standalone Kyber package RTL (`kyber_kem_hardware/kyber_package/verilog/*.v`, 34 files) | 4,168 lines |
+| 26 Kyber primitive blocks (`hardware/src/pqc/*.v`) | 3,556 lines |
+| Lane-level testbenches (`hardware/tb/pqc/*.sv`) | 2,334 lines |
+| Standalone Kyber package RTL (`kyber_kem_hardware/kyber_package/verilog/*.v`, 34 files) | 4,165 lines |
 
 The integration itself — the part that teaches Ara's lane datapath about
-`VFU_Pqc` — is under 800 added lines across 9 existing files plus one new
-411-line functional unit. It does not touch `ara_dispatcher.sv` (see the
+`VFU_Pqc` — is 347 added lines across 9 existing files, plus the new
+467-line functional unit and its 69-line configuration header. It does not touch `ara_dispatcher.sv` (see the
 "known gaps" note below and [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md) §2).
 
 ### Cycle counts (real `lane.sv`, Verilator, `NrLanes=2`, `VLEN=65536`)
@@ -183,19 +213,25 @@ Measured on NIST KAT vector 0; varies by ≤0.04% across vectors (see
 [`PQC_ARCHITECTURE.md`](PQC_ARCHITECTURE.md) §9 for why — it's rejection
 sampling against a public seed, not a secret-dependent timing channel).
 
-| Stage | Vector instructions | PQC-unit busy cycles | cycles/instr |
-|---|---:|---:|---:|
-| KeyGen | 58 | 20,808 | 359 |
-| Encaps | 61 | 22,090 | 362 |
-| Decaps | 77 | 30,624 | 398 |
-| **Full round trip** | **196** | **73,522** | — |
+| Stage | Vector instructions | Original datapath | **Default configuration** | Fastest measured |
+|---|---:|---:|---:|---:|
+| KeyGen | 58 | 20,808 | **9,553** | 7,901 |
+| Encaps | 61 | 22,090 | **10,449** | 8,398 |
+| Decaps | 77 | 30,624 | **13,248** | 10,599 |
+| **Full round trip** | **196** | **73,522** | **33,250 (2.21×)** | **26,898 (2.73×)** |
+
+All three pass 100/100 NIST KAT vectors. The per-algorithm breakdown, the
+25-configuration table, area per block, and why the default is not the fastest
+configuration are in [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
 
 These are **serialized latencies** (one instruction dispatched, awaited, then
-the next issued — no pipelined overlap), not a throughput figure. No
-synthesis has been run, so there is no clock frequency and therefore no
-defensible ops/second number; see §9 of the architecture doc for the full set
-of caveats (unmeasured pipelined issue, `vle`/`vse` modeled rather than real,
-single-lane only).
+the next issued — no pipelined overlap), not a throughput figure. Block-level
+synthesis exists (Yosys, ECP5) but no timing closure, so there is no clock
+frequency and therefore no defensible ops/second number; see §9 of the
+architecture doc for the full set of caveats (unmeasured pipelined issue,
+`vle`/`vse` modeled rather than real, single-lane only). With the current
+instruction set, data movement through the VRF port sets a floor of ~22,239
+cycles that no compute-side optimization can beat.
 
 ### Known gaps
 
@@ -203,7 +239,8 @@ single-lane only).
   `VPQC_*` opcodes — the integration is real from the vector sequencer down,
   but nothing turns a 32-bit instruction word into a PQC dispatch yet. You
   cannot run this from compiled C today.
-- **No synthesis** — no area, power or timing data exists.
+- **No timing closure** — per-block area and logic depth come from Yosys
+  (ECP5); there is no place-and-route timing, power, or ASIC data.
 - **No masking or reduction support** on `VFU_Pqc` operand requests.
 - **Pipelined issue depth (`PqcInsnQueueDepth = 4`) is unexercised** by the
   cycle counts above.

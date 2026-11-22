@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // poly_tomsg.v -- matches ref/poly.c's poly_tomsg() EXACTLY:
 //
@@ -23,7 +24,7 @@
 // One group of 8 coefficients (-> 1 output byte) processed per cycle,
 // 32 cycles total.
 
-module poly_tomsg (
+module poly_tomsg_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -100,4 +101,70 @@ module poly_tomsg (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_COMPRESS (pqc_config.vh) selects the implementation:
+//   0 : poly_tomsg_serial -- the original datapath, one 8-coefficient group per cycle (32 cycles).
+//   1 : poly_tomsg_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs. _par replicates the per-coefficient
+// constant multiply for every coefficient, which synthesis maps onto
+// hundreds to thousands of hardware multipliers; see PQC_OPTIMIZATION.md.
+// ---------------------------------------------------------------------------
+
+module poly_tomsg (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] coeffs_in,
+    output wire [255:0]  msg_out,
+    output wire          done
+);
+  generate
+    if (`PQC_COMPRESS == 0) begin : g_serial
+      poly_tomsg_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .coeffs_in(coeffs_in), .msg_out(msg_out), .done(done));
+    end else begin : g_par
+      poly_tomsg_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .coeffs_in(coeffs_in), .msg_out(msg_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module poly_tomsg_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] coeffs_in,
+    output reg  [255:0]  msg_out,
+    output reg            done
+);
+  function automatic tomsg_bit;
+    input signed [15:0] coeff;
+    reg [31:0] t;
+    begin
+      t = {{16{coeff[15]}}, coeff};  // sign-extend to 32 bits (matches int16_t->uint32_t)
+      t = t << 1;
+      t = t + 32'd1665;
+      t = t * 32'd80635;             // 32-bit wraparound, matches uint32_t
+      t = t >> 28;
+      tomsg_bit = t[0];
+    end
+  endfunction
+  wire [255:0] comb;
+  genvar gc;
+  generate
+    for (gc = 0; gc < 256; gc = gc + 1) begin : g_c
+      assign comb[gc] = tomsg_bit(coeffs_in[16*gc +: 16]);
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        msg_out <= comb;
+      end
+    end
+  end
 endmodule

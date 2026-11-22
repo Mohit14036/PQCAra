@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "pqc_config.vh"
 // ntt_fwd.v -- Kyber's forward NTT (Cooley-Tukey, decimation-in-time),
 // matching ref/ntt.c's ntt() EXACTLY:
 //
@@ -13,17 +14,26 @@
 //       }
 //     }
 //
-// One butterfly per cycle, reusing the single already-verified
-// montgomery_reduce.v core (fqmul = a*b then montgomery_reduce),
-// exactly like real resource-constrained Kyber hardware would: a
-// single shared Montgomery multiplier walked through all 896
-// butterflies (128 per layer x 7 layers) by this FSM, not 896
-// parallel copies.
+// NBF butterflies per cycle (parameter, power of two, 1..128), each with
+// its own instance of the verified montgomery_reduce.v core (fqmul = a*b
+// then montgomery_reduce). The 128 butterflies of one layer touch
+// disjoint coefficient pairs, so any NBF of them can run in the same
+// cycle; a layer therefore takes 128/NBF cycles and the transform
+// 7*128/NBF. NBF=1 is the area-minimal single-multiplier datapath.
+//
+// Butterflies are addressed by a flat index b = 0..127 within a layer
+// instead of the reference (start, j) loop nest, so that the NBF
+// butterflies of one cycle may span several blocks (len < NBF in the
+// late layers). For layer l (len L = 128 >> l):
+//   block = b / L,  j = block*2L + (b mod L),  zeta index k = 2^l + block
+// which visits exactly the same (j, k) pairs as the reference loop.
 //
 // The 128-entry zetas ROM below is copied verbatim from ref/ntt.c's
 // real `const int16_t zetas[128]` table (not regenerated/reordered).
 
-module ntt_fwd (
+module ntt_fwd #(
+    parameter integer NBF = `PQC_NTT_BF
+) (
     input  wire         clk,
     input  wire         rst_n,
     input  wire         start_i,
@@ -71,24 +81,35 @@ module ntt_fwd (
 
   reg signed [15:0] mem [0:255];
 
-  reg [8:0] len_r;     // 128 downto 2 (power of 2)
-  reg [8:0] start_r;
-  reg [8:0] j_r;
-  reg [7:0] k_r;        // 1..127
-  reg       busy;
+  reg [2:0] layer_r;   // 0..6, len = 128 >> layer_r
+  reg [7:0] b_r;       // first butterfly of this cycle, steps by NBF
 
-  // fqmul(zeta, mem[j+len]) via the real, already-verified montgomery_reduce core
-  wire signed [15:0] b_operand = mem[j_r + len_r];
-  wire signed [15:0] zeta_cur  = zetas[k_r];
-  wire signed [31:0] prod      = zeta_cur * b_operand;
-  wire signed [15:0] t;
-  montgomery_reduce i_fqmul (.a(prod), .r(t));
+  // NBF parallel butterflies
+  wire [8:0]         len_w = 9'd128 >> layer_r;
+  wire [8:0]         bj  [0:NBF-1];
+  wire signed [15:0] bt  [0:NBF-1];
+  wire signed [15:0] brj [0:NBF-1];
+  genvar gb;
+  generate
+    for (gb = 0; gb < NBF; gb = gb + 1) begin : g_bf
+      wire [7:0] b     = b_r + gb;
+      wire [7:0] blk   = b >> (7 - layer_r);
+      wire [7:0] off   = b & (len_w[7:0] - 8'd1);
+      wire [7:0] k     = (8'd1 << layer_r) + blk;
+      assign bj[gb]    = ({1'b0, blk} << (8 - layer_r)) | {1'b0, off};
+      wire signed [15:0] zeta = zetas[k];
+      wire signed [15:0] bop  = mem[bj[gb] + len_w];
+      wire signed [31:0] prod = zeta * bop;
+      montgomery_reduce i_fqmul (.a(prod), .r(bt[gb]));
+      assign brj[gb] = mem[bj[gb]];
+    end
+  endgenerate
 
-  wire signed [15:0] rj = mem[j_r];
+  wire last_in_layer = (b_r == 8'd128 - NBF);
 
-  typedef enum logic [1:0] {IDLE, LOAD, RUN, DONE} state_e;
+  typedef enum logic [1:0] {IDLE, RUN, DONE} state_e;
   state_e state_q, state_d;
-  integer li;
+  integer li, bi;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -102,36 +123,20 @@ module ntt_fwd (
           if (start_i) begin
             for (li = 0; li < 256; li = li + 1)
               mem[li] = coeffs_in[16*li +: 16];
-            len_r   <= 9'd128;
-            start_r <= 9'd0;
-            j_r     <= 9'd0;
-            k_r     <= 8'd1;
+            layer_r <= 3'd0;
+            b_r     <= 8'd0;
           end
         end
         RUN: begin
-          // one butterfly this cycle, using (len_r, start_r, j_r, k_r)
-          mem[j_r + len_r] <= rj - t;
-          mem[j_r]         <= rj + t;
-
-          if (j_r == start_r + len_r - 1) begin
-            // block finished
-            if (start_r + (len_r << 1) >= 9'd256) begin
-              // layer finished
-              if (len_r == 9'd2) begin
-                state_q <= DONE; // overridden below by state_d anyway; kept for clarity
-              end else begin
-                len_r   <= len_r >> 1;
-                start_r <= 9'd0;
-                j_r     <= 9'd0;
-                k_r     <= k_r + 1;
-              end
-            end else begin
-              start_r <= start_r + (len_r << 1);
-              j_r     <= start_r + (len_r << 1);
-              k_r     <= k_r + 1;
-            end
+          for (bi = 0; bi < NBF; bi = bi + 1) begin
+            mem[bj[bi] + len_w] <= brj[bi] - bt[bi];
+            mem[bj[bi]]         <= brj[bi] + bt[bi];
+          end
+          if (last_in_layer) begin
+            layer_r <= layer_r + 3'd1;
+            b_r     <= 8'd0;
           end else begin
-            j_r <= j_r + 1;
+            b_r <= b_r + NBF;
           end
         end
         DONE: begin
@@ -148,12 +153,7 @@ module ntt_fwd (
     state_d = state_q;
     case (state_q)
       IDLE: if (start_i) state_d = RUN;
-      RUN: begin
-        if (j_r == start_r + len_r - 1 &&
-            start_r + (len_r << 1) >= 9'd256 &&
-            len_r == 9'd2)
-          state_d = DONE;
-      end
+      RUN:  if (last_in_layer && layer_r == 3'd6) state_d = DONE;
       DONE: state_d = IDLE;
       default: state_d = IDLE;
     endcase

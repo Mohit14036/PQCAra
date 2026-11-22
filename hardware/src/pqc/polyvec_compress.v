@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // polyvec_compress.v -- matches ref/polyvec.c's polyvec_compress()
 // EXACTLY for KYBER_POLYVECCOMPRESSEDBYTES == K*320 (K=3, the
@@ -22,7 +23,7 @@
 // One group of 4 coefficients (-> 5 output bytes) per cycle, 64 groups
 // per polynomial x 3 polynomials = 192 cycles total.
 
-module polyvec_compress (
+module polyvec_compress_serial (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          start_i,
@@ -131,4 +132,81 @@ module polyvec_compress (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_COMPRESS (pqc_config.vh) selects the implementation:
+//   0 : polyvec_compress_serial -- the original datapath, one 4-coefficient group per cycle (192 cycles).
+//   1 : polyvec_compress_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs. _par replicates the per-coefficient
+// constant multiply for every coefficient, which synthesis maps onto
+// hundreds to thousands of hardware multipliers; see PQC_OPTIMIZATION.md.
+// ---------------------------------------------------------------------------
+
+module polyvec_compress (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] a0_in, a1_in, a2_in,
+    output wire [7679:0] bytes_out,
+    output wire          done
+);
+  generate
+    if (`PQC_COMPRESS == 0) begin : g_serial
+      polyvec_compress_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .a0_in(a0_in), .a1_in(a1_in), .a2_in(a2_in), .bytes_out(bytes_out), .done(done));
+    end else begin : g_par
+      polyvec_compress_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .a0_in(a0_in), .a1_in(a1_in), .a2_in(a2_in), .bytes_out(bytes_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module polyvec_compress_par (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] a0_in, a1_in, a2_in,
+    output reg  [7679:0] bytes_out,
+    output reg            done
+);
+  localparam signed [15:0] KYBER_Q = 16'sd3329;
+  function automatic [9:0] compress10;
+    input signed [15:0] u_in;
+    reg signed [15:0] u_pos;
+    reg [63:0] d0;
+    begin
+      u_pos = (u_in[15]) ? (u_in + KYBER_Q) : u_in;
+      d0 = {48'b0, u_pos};
+      d0 = d0 << 10;
+      d0 = d0 + 64'd1665;
+      d0 = d0 * 64'd1290167;
+      d0 = d0 >> 32;
+      compress10 = d0[9:0];
+    end
+  endfunction
+  wire [4095:0] av [0:2];
+  assign av[0] = a0_in; assign av[1] = a1_in; assign av[2] = a2_in;
+  wire [7679:0] comb;
+  genvar gp, gg;
+  generate
+    for (gp = 0; gp < 3; gp = gp + 1) begin : g_p
+      for (gg = 0; gg < 64; gg = gg + 1) begin : g_g
+        wire [9:0] t0 = compress10(av[gp][16*(4*gg+0) +: 16]);
+        wire [9:0] t1 = compress10(av[gp][16*(4*gg+1) +: 16]);
+        wire [9:0] t2 = compress10(av[gp][16*(4*gg+2) +: 16]);
+        wire [9:0] t3 = compress10(av[gp][16*(4*gg+3) +: 16]);
+        assign comb[8*(320*gp + 5*gg) +: 40] = {t3, t2, t1, t0};
+      end
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        bytes_out <= comb;
+      end
+    end
+  end
 endmodule

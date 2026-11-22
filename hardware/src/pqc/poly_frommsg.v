@@ -1,3 +1,4 @@
+`include "pqc_config.vh"
 `timescale 1ns/1ps
 // poly_frommsg.v -- matches ref/poly.c's poly_frommsg() EXACTLY:
 //
@@ -10,7 +11,7 @@
 // One input byte (-> 8 output coefficients) processed per cycle, 32
 // cycles total.
 
-module poly_frommsg (
+module poly_frommsg_serial (
     input  wire         clk,
     input  wire         rst_n,
     input  wire         start_i,
@@ -76,4 +77,57 @@ module poly_frommsg (
     endcase
   end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// Build option PQC_PACK (pqc_config.vh) selects the implementation:
+//   0 : poly_frommsg_serial -- the original datapath, one message byte (8 coefficients) per cycle (32 cycles).
+//   1 : poly_frommsg_par    -- every group evaluated in the same cycle by the
+//       same per-group function, result registered once (1 cycle).
+// Both produce identical outputs; _par trades area for latency.
+// ---------------------------------------------------------------------------
+
+module poly_frommsg (
+    input  wire         clk,
+    input  wire         rst_n,
+    input  wire         start_i,
+    input  wire [255:0] msg_in,
+    output wire [4095:0] coeffs_out,
+    output wire          done
+);
+  generate
+    if (`PQC_PACK == 0) begin : g_serial
+      poly_frommsg_serial u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .msg_in(msg_in), .coeffs_out(coeffs_out), .done(done));
+    end else begin : g_par
+      poly_frommsg_par u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i), .msg_in(msg_in), .coeffs_out(coeffs_out), .done(done));
+    end
+  endgenerate
+endmodule
+
+module poly_frommsg_par (
+    input  wire         clk,
+    input  wire         rst_n,
+    input  wire         start_i,
+    input  wire [255:0] msg_in,
+    output reg  [4095:0] coeffs_out,
+    output reg            done
+);
+  localparam signed [15:0] HALFQ = 16'sd1665;  // (KYBER_Q+1)/2
+  wire [4095:0] comb;
+  genvar gc;
+  generate
+    for (gc = 0; gc < 256; gc = gc + 1) begin : g_c
+      assign comb[16*gc +: 16] = msg_in[gc] ? HALFQ : 16'sd0;
+    end
+  endgenerate
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      done <= 1'b0;
+    end else begin
+      done <= start_i;
+      if (start_i) begin
+        coeffs_out <= comb;
+      end
+    end
+  end
 endmodule

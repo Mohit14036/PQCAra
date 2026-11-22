@@ -27,6 +27,7 @@ selected block, and writes the outputs back.
 | `hardware/src/lane/lane.sv`, `lane_sequencer.sv`, `operand_queues_stage.sv` | Thread the `PqcA`/`PqcB` operand queues and the `pqc_*` result signals through the lane hierarchy. |
 | `hardware/src/ara.sv` | Propagates `pqc_vinsn_done` to the top-level scoreboard. |
 | `Bender.yml` | Registers the 26 `hardware/src/pqc/*.v` primitives (Level 0) and `vfu_pqc.sv` (Level 2). |
+| `hardware/include/pqc_config.vh` | Build-time performance options (NTT butterflies per cycle, Keccak rounds per cycle, basemul parallelism, streaming, packing); defaults are the recommended configuration. See `PQC_OPTIMIZATION.md`. |
 
 ## The `vfu_pqc` functional unit
 
