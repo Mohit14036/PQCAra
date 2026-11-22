@@ -26,6 +26,8 @@ to build and run, see [`README_PQC.md`](README_PQC.md).
 | **Round trip** | **73,522** | **33,250** | **26,898** |
 | Speedup | 1.00× | **2.21×** | 2.73× |
 | NIST KAT | 100/100 | **100/100** | 100/100 |
+| Logic, LUT-eq (blocks that vary, §6.1) | 475,620 | **436,639** | not completed |
+| Flip-flops (same) | 207,049 | **137,277** | not completed |
 
 Cycles are PQC-unit busy cycles on the real lane (`NrLanes = 2`,
 `VLEN = 65536`), measured the same way as in `PQC_ARCHITECTURE.md` §9: each
@@ -33,7 +35,8 @@ instruction is dispatched and run to completion before the next, so these are
 serialized latencies.
 
 The default is not the fastest configuration. It is the one where every
-remaining option costs more area than it returns (§6). The original datapath
+remaining option costs more area than it returns (§6) — and it is both
+faster and smaller in logic than the original. The original datapath
 is still available with one line of defines (§8).
 
 ---
@@ -235,7 +238,7 @@ is comparable between configurations of one block, not a timing result.
 | `ntt_fwd` | `PQC_NTT_BF` | 64 | *not completed* | | | | |
 | `ntt_inv` | `PQC_NTT_BF` | 1 | 27,494 | 8,217 | 5 | 55 | 1.00× |
 | `ntt_inv` | `PQC_NTT_BF` | 4 | 39,489 | 8,213 | 20 | 62 | 1.44× |
-| `ntt_inv` | `PQC_NTT_BF` | 16 | *not completed* | | | | |
+| `ntt_inv` | `PQC_NTT_BF` | 16 | 54,253 | 8,209 | 120 | 53 | 1.97× |
 | `ntt_inv` | `PQC_NTT_BF` | 64 | *not completed* | | | | |
 | `keccak_f1600` | `PQC_KECCAK_R` | 1 | 9,669 | 3,209 | 0 | 7 | 1.00× |
 | `keccak_f1600` | `PQC_KECCAK_R` | 2 | 11,484 | 3,209 | 0 | 13 | 1.19× |
@@ -284,14 +287,23 @@ identical in every configuration — operand buffers, sponge wrappers,
 |---|--:|--:|--:|--:|--:|--:|
 | original | 73,522 | 475,620 | 207,049 | 118 | 1.00× | 1.00× |
 | `stream` only | 62,880 | 446,243 | 182,439 | 125 | 0.94× | 0.80× |
-| **default** | 33,250 | *pending: `ntti_16`* | | | | |
-| default + `COMPRESS=1` (`efficient16`) | 32,434 | *pending: `ntti_16`* | | | | |
+| **default** | 33,250 | 436,639 | 137,277 | 508 | 0.92× | 0.42× |
+| default + `COMPRESS=1` (`efficient16`) | 32,434 | 457,121 | 100,875 | 6,056 | 0.96× | 0.42× |
 | `balanced_full` | 34,678 | 422,702 | 100,887 | 5,784 | 0.89× | 0.42× |
-| `perf_full` | 28,528 | *pending: `ntti_16`* | | | | |
+| `perf_full` | 28,528 | 643,492 | 100,867 | 6,350 | 1.35× | 0.52× |
 | `max_full` | 26,898 | *pending: `nttf_64`, `ntti_64`, `bm_16`* | | | | |
 
 *Area × cycles* is a rough efficiency figure (lower is better); it ignores
 clock frequency, which differs between configurations (§6, depth).
+
+The default is **2.21× faster and smaller in logic (−8% LUT-eq) and
+registers (−34% flip-flops)** than the original; it pays in hardware
+multipliers (508 vs. 118): two-thirds of them (336) are the 16 butterflies
+in each of the four NTT blocks and most of the rest (98) the parallel
+basemul. That is fine for an ASIC but more than a mid-size FPGA
+offers (an ECP5-85F has 156), so on such a device `PQC_NTT_BF=4` is the
+better setting. `perf_full` shows what Keccak unrolling costs: 14% fewer
+cycles than the default for 47% more LUT-eq.
 
 ### 6.2 What the area data says
 
@@ -438,8 +450,10 @@ pass overrides as Bender defines (`--define PQC_NTT_BF=8`).
 - **Standalone package** (`kyber_kem_hardware/kyber_package`, used by CI):
   28/28 block tests, 24/24 KEM tests, 100/100 NIST KAT.
 
-- **Full-chip Ara build and `riscv-tests` regression** with the new default
-  datapath: being re-run on the final RTL.
+- **Full-chip Ara** (Bender + Verilator, the new default datapath elaborated
+  in): **272/272 `riscv-tests` pass**, no regressions.
+- **From a fresh clone**, the CI steps pass: 28/28 block tests, 24/24 KEM
+  tests, 100/100 NIST KAT, and the guided demo.
 
 ### A bug found on the way
 

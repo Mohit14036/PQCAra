@@ -220,7 +220,9 @@ sampling against a public seed, not a secret-dependent timing channel).
 | Decaps | 77 | 30,624 | **13,248** | 10,599 |
 | **Full round trip** | **196** | **73,522** | **33,250 (2.21×)** | **26,898 (2.73×)** |
 
-All three pass 100/100 NIST KAT vectors. The per-algorithm breakdown, the
+All three pass 100/100 NIST KAT vectors. The default is also smaller than the
+original in logic (−8% LUT-eq) and flip-flops (−34%), paying in hardware
+multipliers (508 vs. 118). The per-algorithm breakdown, the
 25-configuration table, area per block, and why the default is not the fastest
 configuration are in [`PQC_OPTIMIZATION.md`](PQC_OPTIMIZATION.md).
 
