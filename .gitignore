@@ -1,0 +1,7 @@
+obj_*/
+regress_logs/
+*.o
+mlkem_c/test
+mlkem_c/kat_test
+pqc_cva6/cva6/
+pqc_cva6/tools/

@@ -1,0 +1,648 @@
+diff --git a/config/target/mlkem_cv64a6/Flist.cva6 b/config/target/mlkem_cv64a6/Flist.cva6
+new file mode 100644
+index 000000000..716d73167
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/Flist.cva6
+@@ -0,0 +1,12 @@
++// CVA6 with the ML-KEM co-processor (mlkem_cop) on CV-X-IF.
++// The co-processor sources live outside the CVA6 tree in mlkem_cop/hardware/src.
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_pkg.sv
++-F ${CVA6_REPO_DIR}/core/Flist.cva6
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_polymem.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_lsu.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_dma.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_keccak_core.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_keccak.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_mulmod.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_poly.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop.sv
+diff --git a/config/target/mlkem_cv64a6/doc.yml b/config/target/mlkem_cv64a6/doc.yml
+new file mode 100644
+index 000000000..c403f1dfd
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/doc.yml
+@@ -0,0 +1,23 @@
++# Copyright 2026 Thales France
++#
++# Licensed under the Solderpad Hardware Licence, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# SPDX-License-Identifier: Apache-2.0 WITH SHL-2.0
++# You may obtain a copy of the License at https://solderpad.org/licenses/
++#
++# Original Author: Yannick Casamatta (yannick.casamatta@thalesgroup.com)
++
++# Header of the documentation generated for this target by
++# `./cook.py docs-build`. See flows/README.md.
++#
++# `authors` lists who is responsible for it, one entry per line of
++# the header: an organisation, the people it delegates to, or both.
++authors:
++  - "Looking for a maintainer"
++
++# Category of this target in the dashboard (config/README.md): official,
++# fpga, profile or cross
++category: profile
++
++# Role of this target (config/README.md)
++role: "Reference 64-bit configuration to boot Linux on the Genesys 2 board, also built for the Agilex 7 board: rv64gc with B, Sv39, S and U, PMP, CVXIF, FPGA RAMs."
+diff --git a/config/target/mlkem_cv64a6/isa.yml b/config/target/mlkem_cv64a6/isa.yml
+new file mode 100644
+index 000000000..66ac27095
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/isa.yml
+@@ -0,0 +1,11 @@
++# Copyright 2026 Thales France
++#
++# Licensed under the Solderpad Hardware Licence, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# SPDX-License-Identifier: Apache-2.0 WITH SHL-2.0
++# You may obtain a copy of the License at https://solderpad.org/licenses/
++#
++# Original Author: Yannick Casamatta (yannick.casamatta@thalesgroup.com)
++
++march: rv64imafdc
++mabi: lp64d
+diff --git a/config/target/mlkem_cv64a6/link.ld b/config/target/mlkem_cv64a6/link.ld
+new file mode 100644
+index 000000000..325ac16a0
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/link.ld
+@@ -0,0 +1,87 @@
++/* Copyright (c) 2012-2015, The Regents of the University of California
++   (Regents). All Rights Reserved.
++   SPDX-License-Identifier: BSD-3-Clause
++   Taken from the riscv-tests environment, see its LICENSE for the terms. */
++
++/*======================================================================*/
++/* Proxy kernel linker script                                           */
++/*======================================================================*/
++/* This is the linker script used when building the proxy kernel. */
++
++/*----------------------------------------------------------------------*/
++/* Setup                                                                */
++/*----------------------------------------------------------------------*/
++
++/* The OUTPUT_ARCH command specifies the machine architecture where the
++   argument is one of the names used in the BFD library. More
++   specifically one of the entires in bfd/cpu-mips.c */
++
++OUTPUT_ARCH( "riscv" )
++ENTRY(_start)
++
++/*----------------------------------------------------------------------*/
++/* Sections                                                             */
++/*----------------------------------------------------------------------*/
++
++SECTIONS
++{
++
++  /* text: test code section */
++  . = 0x80000000;
++  _start_text = .;
++  .text.init : { *(.text.init) }
++
++  . = ALIGN(0x1000);
++  .tohost : { *(.tohost) }
++
++  . = ALIGN(0x1000);
++  .uvmif : { *(.uvmif) }
++
++  . = ALIGN(0x1000);
++  .text : { *(.text) }
++  . = ALIGN(0x1000);
++  .text.startup : { *(.text.startup) }
++  . = ALIGN(0x1000); 
++  _end_text = .;
++  . = ALIGN(0x1000);
++  .rodata : { *(.rodata*)}
++  . = ALIGN(0x8);
++  . = ALIGN(0x1000);
++  .page_table : { *(.page_table) }
++  .user_stack : { *(.user_stack) }
++  .kernel_data : { *(.kernel_data) }
++  .kernel_stack : { *(.kernel_stack) }
++
++  /* data segment */
++  .data : { *(.data) }
++
++  .sdata : {
++    __global_pointer$ = . + 0x800;
++    *(.srodata.cst16) *(.srodata.cst8) *(.srodata.cst4) *(.srodata.cst2) *(.srodata*)
++    *(.sdata .sdata.* .gnu.linkonce.s.*)
++  }
++
++  /* bss segment */
++  .sbss : {
++    *(.sbss .sbss.* .gnu.linkonce.sb.*)
++    *(.scommon)
++  }
++  .bss : { *(.bss) }
++
++  /* thread-local data segment */
++  .tdata :
++  {
++    _tdata_begin = .;
++    *(.tdata)
++    _tdata_end = .;
++  }
++  .tbss :
++  {
++    *(.tbss)
++    _tbss_end = .;
++  }
++
++  /* End of uninitalized data segement */
++  _end = .;
++}
++
+diff --git a/config/target/mlkem_cv64a6/rtl_cfg_pkg.sv b/config/target/mlkem_cv64a6/rtl_cfg_pkg.sv
+new file mode 100644
+index 000000000..37ebb3ab4
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/rtl_cfg_pkg.sv
+@@ -0,0 +1,150 @@
++// Copyright 2023 Commissariat a l'Energie Atomique et aux Energies
++//                Alternatives (CEA)
++//
++// Licensed under the Solderpad Hardware Licence, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// SPDX-License-Identifier: Apache-2.0 WITH SHL-2.0
++// You may obtain a copy of the License at https://solderpad.org/licenses/
++//
++// Original Author: Cesar Fuguet - CEA
++// Date: August, 2023
++// Description: CVA6 configuration package using the HPDcache as cache subsystem,
++//              with the ML-KEM co-processor on CV-X-IF (copy of fpga_linux_cv64a6,
++//              FpgaEn = 0 for simulation)
++
++package cva6_config_pkg;
++
++  localparam CVA6ConfigXlen = 64;
++
++  localparam CVA6ConfigRvfiTrace = 1;
++
++  localparam CVA6ConfigAxiIdWidth = 5;  // axi_pkg.sv
++  localparam CVA6ConfigAxiAddrWidth = 64;  // axi_pkg.sv
++  localparam CVA6ConfigAxiDataWidth = 64;  // axi_pkg.sv
++  localparam CVA6ConfigDataUserWidth = CVA6ConfigXlen;  // axi_pkg.sv
++
++  localparam config_pkg::cva6_user_cfg_t cva6_cfg = '{
++      XLEN: unsigned'(CVA6ConfigXlen),
++      VLEN: unsigned'(64),
++      FpgaEn: bit'(0),  // simulation build; set to 1 for FPGA
++      FpgaAlteraEn: bit'(0),  // for Altera (only)
++      TechnoCut: bit'(0),
++      SuperscalarEn: bit'(0),
++      ALUBypass: bit'(0),
++      NrCommitPorts: unsigned'(2),
++      AxiAddrWidth: unsigned'(CVA6ConfigAxiAddrWidth),
++      AxiDataWidth: unsigned'(CVA6ConfigAxiDataWidth),
++      AxiIdWidth: unsigned'(CVA6ConfigAxiIdWidth),
++      AxiUserWidth: unsigned'(CVA6ConfigDataUserWidth),
++      NrLoadBufEntries: unsigned'(8),
++      RVF: bit'(1),
++      RVD: bit'(1),
++      XF16: bit'(0),
++      XF16ALT: bit'(0),
++      XF8: bit'(0),
++      RVA: bit'(1),
++      RVB: bit'(1),
++      ZKN: bit'(1),
++      RVV: bit'(0),
++      RVC: bit'(1),
++      RVH: bit'(0),
++      RVZCB: bit'(1),
++      RVZCMP: bit'(0),
++      RVZCMT: bit'(0),
++      XFVec: bit'(0),
++      CvxifEn: bit'(1),
++      CoproType: config_pkg::COPRO_MLKEM,
++      RVZiCond: bit'(1),
++      RVZiCbom: bit'(1),
++      RVZicntr: bit'(1),
++      RVZifencei: bit'(1),
++      RVZihpm: bit'(1),
++      BigEndianEn: bit'(0),
++      NrScoreboardEntries: unsigned'(8),
++      PerfCounterEn: bit'(1),
++      MmuPresent: bit'(1),
++      RVS: bit'(1),
++      RVU: bit'(1),
++      SoftwareInterruptEn: bit'(1),
++      HaltAddress: 64'h800,
++      ExceptionAddress: 64'h810,
++      RASDepth: unsigned'(2),
++      BTBEntries: unsigned'(32),
++      BPType: config_pkg::PH_BHT,
++      BHTEntries: unsigned'(128),
++      BHTHist: unsigned'(3),
++      DmBaseAddress: 64'h0,
++      Sdtrig: bit'(0),
++      SdtrigMcontrol6: bit'(0),
++      SdtrigMcontrol6ExecAddr: bit'(0),
++      SdtrigMcontrol6ExecData: bit'(0),
++      SdtrigMcontrol6Store: bit'(0),
++      SdtrigMcontrol6LoadAddr: bit'(0),
++      SdtrigMcontrol6LoadData: bit'(0),
++      SdtrigIcount: bit'(0),
++      SdtrigEtrigger: bit'(0),
++      SdtrigItrigger: bit'(0),
++      SdtrigNrTriggers: int'(4),
++      SdtrigTriggerChaining: bit'(0),
++      SdtrigSupportedActions: 2'b01,
++      SdtrigSupportedMatch: 10'b00_0000_0001,
++      SdtrigSupportTextra: bit'(0),
++      TvalEn: bit'(1),
++      DirectVecOnly: bit'(0),
++      NrPMPEntries: unsigned'(8),
++      PMPCfgRstVal: {64{64'h0}},
++      PMPAddrRstVal: {64{64'h0}},
++      PMPEntryReadOnly: 64'd0,
++      PMPNapotEn: bit'(1),
++      NrNonIdempotentRules: unsigned'(2),
++      NonIdempotentAddrBase: 1024'({64'b0, 64'b0}),
++      NonIdempotentLength: 1024'({64'b0, 64'b0}),
++      NrExecuteRegionRules: unsigned'(3),
++      ExecuteRegionAddrBase: 1024'({64'h8000_0000, 64'h1_0000, 64'h0}),
++      ExecuteRegionLength: 1024'({64'h40000000, 64'h10000, 64'h1000}),
++      NrCachedRegionRules: unsigned'(1),
++      CachedRegionAddrBase: 1024'({64'h8000_0000}),
++      CachedRegionLength: 1024'({64'h40000000}),
++      NrBufferableRegionRules: unsigned'(0),
++      BufferableRegionAddrBase: 1024'({64'b0}),
++      BufferableRegionLength: 1024'({64'b0}),
++      MaxOutstandingStores: unsigned'(7),
++      DebugEn: bit'(1),
++      AxiBurstWriteEn: bit'(0),
++      IcacheByteSize: unsigned'(16384),
++      IcacheSetAssoc: unsigned'(4),
++      IcacheLineWidth: unsigned'(128),
++      CacheWritePolicy: config_pkg::CACHE_WT,
++      DcacheByteSize: unsigned'(32768),
++      DcacheSetAssoc: unsigned'(8),
++      DcacheLineWidth: unsigned'(128),
++      // Coherency with the ML-KEM co-processor (sw/apps/mlkem_cop.h):
++      //   fence    = light barrier (store buffer drained, no cache flush); with
++      //              cbo.clean / cbo.inval it gives per-line coherency
++      //   fence.i  = full barrier: D-cache flushed and invalidated (cop_fence)
++      DcacheFlushOnFence: bit'(0),
++      DcacheFlushOnFenceI: bit'(1),
++      DcacheInvalidateOnFlush: bit'(1),
++      DcacheEccEnable: bit'(0),
++      DcacheEccScrubberEnable: bit'(0),
++      DataUserEn: bit'(0),
++      WtDcacheWbufDepth: int'(8),
++      FetchUserWidth: unsigned'(64),
++      FetchUserEn: bit'(0),
++      InstrTlbEntries: int'(16),
++      DataTlbEntries: int'(16),
++      UseSharedTlb: bit'(0),
++      SharedTlbDepth: int'(64),
++      SvnapotEn: bit'(0),
++      NrLoadPipeRegs: int'(1),
++      NrStorePipeRegs: int'(0),
++      DcacheIdWidth: int'(3),
++      MemSubsystem: config_pkg::MEM_HPDCACHE_AXI,
++      NrStoreInFlight: unsigned'(0),
++      DclsEn: bit'(0),
++      DclsDelay : unsigned'(1),
++      DclsCommonRegfile: bit'(0),
++      DclsCommonBHT: bit'(0)
++  };
++
++endpackage
+diff --git a/config/target/mlkem_cv64a6/spike.yaml b/config/target/mlkem_cv64a6/spike.yaml
+new file mode 100644
+index 000000000..bd8ac4403
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/spike.yaml
+@@ -0,0 +1,76 @@
++# Copyright 2026 Thales France
++#
++# Licensed under the Solderpad Hardware Licence, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# SPDX-License-Identifier: Apache-2.0 WITH SHL-2.0
++# You may obtain a copy of the License at https://solderpad.org/licenses/
++#
++# Original Author: Yannick Casamatta (yannick.casamatta@thalesgroup.com)
++
++spike_param_tree:
++  bootrom: true
++  bootrom_base: 65536
++  bootrom_size: 4096
++  dram: true
++  dram_base: 2147483648
++  dram_size: 1073741824
++  generic_core_config: false
++  max_steps: 200000
++  max_steps_enabled: false
++  isa: rv64gc_zba_zbb_zbs_zbc_zbkb
++  priv: MSU
++  core_configs:
++    -
++      isa: rv64gc_zba_zbb_zbs_zbc_zbkb
++      extensions: cv32a60x,cvxif
++      boot_addr: 2147483648
++      marchid_override_mask: 0xFFFFFFFF
++      marchid_override_value: 0x3
++      misa_write_mask: 0x0
++      misa_override_mask: 0x00800000
++      misa_override_value: 0x00000000
++      pmp_granularity: 8
++      pmpaddr0: 0
++      pmpcfg0: 0
++      pmpregions_max: 64
++      pmpregions_writable: 8
++      priv: MSU
++      status_fs_field_we: false
++      status_fs_field_we_enable: false
++      status_vs_field_we: false
++      status_vs_field_we_enable: false
++      mstatus_write_mask: 136
++      mstatus_override_mask: 6144
++      mie_write_mask: 0x00000880
++      mie_override_mask: 0xfffff77f
++      mie_override_value: 0x00000000
++      mip_write_mask: 0x00000000
++      mip_override_mask: 0xfffff77f
++      mip_override_value: 0x00000000
++      mtval_write_mask: 0
++      tinfo_accessible: 0
++      mscontext_accessible: 0
++      mcontext_accessible: 0
++      tdata1_accessible: 0
++      tdata2_accessible: 0
++      tdata3_accessible: 0
++      tselect_accessible: 0
++      mtvec_write_mask:     0xFFFFFFFC
++      mtvec_override_mask:  0x00000003
++      mtvec_override_value: 0x00000000
++      jvt_write_mask: 0xFFFFFFC0
++      jvt_override_mask: 0x0000003F
++      jvt_override_value: 0x00000000
++      jvt_write_mask: 0xFFFFFFC0
++      jvt_override_mask: 0x0000003F
++      jvt_override_value: 0x00000000
++      mhartid: 0
++      mvendorid_override_mask : 0xFFFFFFFF
++      mvendorid_override_value: 1538
++      csr_counters_injection: true
++      interrupts_injection: true
++      unified_traps: true
++      mcycleh_implemented: false
++      mhpmevent31_implemented: false
++      cvxif_x_num_rs: 2
++      allow_unmapped_mem_access: true
+diff --git a/config/target/mlkem_cv64a6/testbench_cfg.yml b/config/target/mlkem_cv64a6/testbench_cfg.yml
+new file mode 100644
+index 000000000..711f30196
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/testbench_cfg.yml
+@@ -0,0 +1,10 @@
++# Copyright 2026 Thales France
++#
++# Licensed under the Solderpad Hardware Licence, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# SPDX-License-Identifier: Apache-2.0 WITH SHL-2.0
++# You may obtain a copy of the License at https://solderpad.org/licenses/
++#
++# Original Author: Yannick Casamatta (yannick.casamatta@thalesgroup.com)
++
++hier: axi
+diff --git a/core/cache_subsystem/cva6_hpicache_if_adapter.sv b/core/cache_subsystem/cva6_hpicache_if_adapter.sv
+index f4b228ba4..c3fb4aa2d 100644
+--- a/core/cache_subsystem/cva6_hpicache_if_adapter.sv
++++ b/core/cache_subsystem/cva6_hpicache_if_adapter.sv
+@@ -136,7 +136,11 @@ module cva6_hpicache_if_adapter
+   end
+   //  }}}
+ 
+-  assign forward_fetch = ypb_fetch_req_i.preq;
++  // A pending flush (fence.i) has priority: the fetch is not forwarded in that
++  // cycle (its grant is masked below) and is retried afterwards. Excluding it
++  // here keeps forward_one_request_assert true, which otherwise fires when a
++  // fetch is pending during fence.i.
++  assign forward_fetch = ypb_fetch_req_i.preq & !forward_flush;
+ 
+   assign hpicache_req_fetch = '{
+           addr_offset: get_icache_addr_index(ypb_fetch_req_i.paddr),
+diff --git a/core/cva6_pipeline.sv b/core/cva6_pipeline.sv
+index 9e886dff8..fc75f2b27 100644
+--- a/core/cva6_pipeline.sv
++++ b/core/cva6_pipeline.sv
+@@ -318,6 +318,8 @@ module cva6_pipeline
+   x_register_t                                    x_register;
+   logic                                           x_commit_valid;
+   x_commit_t                                      x_commit;
++  logic                                           x_commit_retire_valid;  // commit at retirement (ML-KEM)
++  x_commit_t                                      x_commit_retire;
+   logic                                           x_result_ready;
+   // CVXIF INPUTS
+   logic                                           x_compressed_ready;
+@@ -728,6 +730,46 @@ CVA6Cfg.NrCommitPorts
+       cvxif_req.commit_valid     = x_commit_valid;
+       cvxif_req.commit           = x_commit;
+       cvxif_req.result_ready     = x_result_ready;
++      if (CVA6Cfg.CoproType == config_pkg::COPRO_MLKEM) begin
++        cvxif_req.commit_valid = x_commit_retire_valid;
++        cvxif_req.commit       = x_commit_retire;
++      end
++    end
++
++    // ML-KEM co-processor: commit offloaded instructions at retirement.
++    // The stock driver commits in the issue cycle, but an issued instruction
++    // can still be flushed (exception of an older instruction, interrupt) and
++    // is then fetched and offloaded again, so a co-processor with side effects
++    // would execute it twice. Here an offloaded instruction is committed when
++    // the commit stage retires it (always on port 0: port 1 never retires
++    // CVXIF), and a scoreboard flush sends one commit with commit_kill = 1,
++    // meaning "every offloaded instruction not committed yet is killed".
++    // Branches cannot kill issued offloads: a mispredict flushes only
++    // unissued instructions, and it blocks the CV-X-IF issue in the same cycle.
++    // If a retirement and a flush fall in the same cycle, the commit goes
++    // first and the kill one cycle later; the pipeline needs several cycles to
++    // refill after a flush, so no new offload can be issued in between.
++    logic x_retire, x_kill_pend_q, x_kill_pend_d, x_kill_req;
++    assign x_retire   = commit_ack_commit_id[0] && commit_instr_id_commit[0].valid &&
++                        (commit_instr_id_commit[0].fu == CVXIF) && !commit_instr_id_commit[0].ex.valid;
++    assign x_kill_req = flush_ctrl_id || x_kill_pend_q;
++    always_comb begin
++      x_commit_retire_valid       = 1'b0;
++      x_commit_retire             = '0;
++      x_commit_retire.hartid      = hart_id_i;
++      x_kill_pend_d               = 1'b0;
++      if (x_retire) begin
++        x_commit_retire_valid     = 1'b1;
++        x_commit_retire.id        = commit_instr_id_commit[0].trans_id;
++        x_kill_pend_d             = x_kill_req;
++      end else if (x_kill_req) begin
++        x_commit_retire_valid     = 1'b1;
++        x_commit_retire.commit_kill = 1'b1;
++      end
++    end
++    always_ff @(posedge clk_i or negedge rst_ni) begin
++      if (!rst_ni) x_kill_pend_q <= 1'b0;
++      else x_kill_pend_q <= x_kill_pend_d;
+     end
+     assign trans_id_ex_id[X_WB] = x_trans_id_ex_id;
+     assign wbdata_ex_id[X_WB]   = x_result_ex_id;
+diff --git a/core/include/config_pkg.sv b/core/include/config_pkg.sv
+index 93f64fd82..6079f818b 100644
+--- a/core/include/config_pkg.sv
++++ b/core/include/config_pkg.sv
+@@ -55,7 +55,8 @@ package config_pkg;
+   /// Coprocessor type parameter
+   typedef enum {
+     COPRO_NONE,
+-    COPRO_EXAMPLE
++    COPRO_EXAMPLE,
++    COPRO_MLKEM     // ML-KEM co-processor (mlkem_cop)
+   } copro_type_t;
+ 
+   localparam NrMaxRules = 16;
+diff --git a/corev_apu/altera/src/cva6_altera.sv b/corev_apu/altera/src/cva6_altera.sv
+index aa21efea5..5d3cf796b 100644
+--- a/corev_apu/altera/src/cva6_altera.sv
++++ b/corev_apu/altera/src/cva6_altera.sv
+@@ -711,7 +711,9 @@ ariane #(
+     .rvfi_probes_o( /* open */          ),
+     .debug_req_i  ( debug_req_irq       ),
+     .noc_req_o    ( axi_ariane_req      ),
+-    .noc_resp_i   ( axi_ariane_resp     )
++    .noc_resp_i   ( axi_ariane_resp     ),
++    .cop_req_o    (                     ),
++    .cop_resp_i   ( '0                  )
+ );
+ 
+ `AXI_ASSIGN_FROM_REQ(slave[0], axi_ariane_req)
+diff --git a/corev_apu/fpga/src/ariane_xilinx.sv b/corev_apu/fpga/src/ariane_xilinx.sv
+index 1307f0a70..8611866e3 100644
+--- a/corev_apu/fpga/src/ariane_xilinx.sv
++++ b/corev_apu/fpga/src/ariane_xilinx.sv
+@@ -798,7 +798,9 @@ ariane #(
+     .rvfi_probes_o( rvfi_probes         ),
+     .debug_req_i  ( debug_req_irq       ),
+     .noc_req_o    ( axi_ariane_req      ),
+-    .noc_resp_i   ( axi_ariane_resp     )
++    .noc_resp_i   ( axi_ariane_resp     ),
++    .cop_req_o    (                     ),
++    .cop_resp_i   ( '0                  )
+ );
+ 
+ `AXI_ASSIGN_FROM_REQ(slave[0], axi_ariane_req)
+diff --git a/corev_apu/src/ariane.sv b/corev_apu/src/ariane.sv
+index 58bac4695..c5e2b56fd 100644
+--- a/corev_apu/src/ariane.sv
++++ b/corev_apu/src/ariane.sv
+@@ -63,7 +63,10 @@ module ariane import ariane_pkg::*; #(
+   output rvfi_probes_t rvfi_probes_o,
+   // memory side
+   output noc_req_t                     noc_req_o,
+-  input  noc_resp_t                    noc_resp_i
++  input  noc_resp_t                    noc_resp_i,
++  // memory side of the co-processor (ML-KEM co-processor only, tied off otherwise)
++  output noc_req_t                     cop_req_o,
++  input  noc_resp_t                    cop_resp_i
+ );
+ 
+   cvxif_req_t  cvxif_req;
+@@ -110,6 +113,10 @@ module ariane import ariane_pkg::*; #(
+ 
+ 
+ 
++  if (!(CVA6Cfg.CvxifEn && CVA6Cfg.CoproType == config_pkg::COPRO_MLKEM)) begin: gen_no_cop_axi
++    assign cop_req_o = '0;
++  end
++
+   if (CVA6Cfg.CvxifEn) begin: gen_cvxif
+     if (CVA6Cfg.CoproType == config_pkg::COPRO_EXAMPLE) begin: gen_COPRO_EXAMPLE
+       cvxif_example_coprocessor #(
+@@ -134,6 +141,34 @@ module ariane import ariane_pkg::*; #(
+         .cvxif_req_i          ( cvxif_req                      ),
+         .cvxif_resp_o         ( cvxif_resp                     )
+       );
++    end else if (CVA6Cfg.CoproType == config_pkg::COPRO_MLKEM) begin: gen_COPRO_MLKEM
++      // ML-KEM co-processor: polynomial memory and kernels driven by custom-0 instructions.
++      mlkem_cop #(
++        .NrRgprPorts (CVA6Cfg.NrRgprPorts),
++        .XLEN (CVA6Cfg.XLEN),
++        .readregflags_t (readregflags_t),
++        .writeregflags_t (writeregflags_t),
++        .id_t (id_t),
++        .hartid_t (hartid_t),
++        .x_compressed_req_t (x_compressed_req_t),
++        .x_compressed_resp_t (x_compressed_resp_t),
++        .x_issue_req_t (x_issue_req_t),
++        .x_issue_resp_t (x_issue_resp_t),
++        .x_register_t (x_register_t),
++        .x_commit_t (x_commit_t),
++        .x_result_t (x_result_t),
++        .cvxif_req_t (cvxif_req_t),
++        .cvxif_resp_t (cvxif_resp_t),
++        .axi_req_t (noc_req_t),
++        .axi_resp_t (noc_resp_t)
++      ) i_mlkem_cop (
++        .clk_i                ( clk_i                          ),
++        .rst_ni               ( rst_ni                         ),
++        .cvxif_req_i          ( cvxif_req                      ),
++        .cvxif_resp_o         ( cvxif_resp                     ),
++        .axi_req_o            ( cop_req_o                      ),
++        .axi_resp_i           ( cop_resp_i                     )
++      );
+     end else begin: gen_COPRO_NONE
+       assign cvxif_resp.compressed_resp = '0;
+       assign cvxif_resp.issue_resp = '0;
+diff --git a/corev_apu/tb/ariane_soc_pkg.sv b/corev_apu/tb/ariane_soc_pkg.sv
+index 778548531..a8ecce361 100644
+--- a/corev_apu/tb/ariane_soc_pkg.sv
++++ b/corev_apu/tb/ariane_soc_pkg.sv
+@@ -17,7 +17,11 @@ package ariane_soc;
+   localparam int unsigned NumSources = 30;
+   localparam int unsigned MaxPriority = 7;
+ 
+-  localparam NrSlaves = 2; // actually masters, but slaves on the crossbar
++  // Crossbar inputs ("slaves" of the crossbar, masters in the SoC):
++  // 0 = CVA6, 1 = debug module, 2 = ML-KEM co-processor (only when configured).
++  localparam bit MlkemCopEn = (cva6_config_pkg::cva6_cfg.CoproType == config_pkg::COPRO_MLKEM);
++  localparam NrSlaves = MlkemCopEn ? 3 : 2; // actually masters, but slaves on the crossbar
++  localparam int unsigned MlkemCopMaster = 2;
+ 
+   typedef enum int unsigned {
+     DRAM     = 0,
+diff --git a/corev_apu/tb/ariane_testharness.sv b/corev_apu/tb/ariane_testharness.sv
+index cf4e76b4d..a26f3a15a 100644
+--- a/corev_apu/tb/ariane_testharness.sv
++++ b/corev_apu/tb/ariane_testharness.sv
+@@ -633,6 +633,8 @@ module ariane_testharness #(
+   // ---------------
+   ariane_axi::req_t    axi_ariane_req;
+   ariane_axi::resp_t   axi_ariane_resp;
++  ariane_axi::req_t    axi_cop_req;
++  ariane_axi::resp_t   axi_cop_resp;
+   rvfi_probes_t rvfi_probes;
+   rvfi_csr_t rvfi_csr;
+   rvfi_instr_t [CVA6Cfg.NrCommitPorts-1:0]  rvfi_instr;
+@@ -662,12 +664,22 @@ module ariane_testharness #(
+     .debug_req_i          ( debug_req_core      ),
+ `endif
+     .noc_req_o            ( axi_ariane_req      ),
+-    .noc_resp_i           ( axi_ariane_resp     )
++    .noc_resp_i           ( axi_ariane_resp     ),
++    .cop_req_o            ( axi_cop_req         ),
++    .cop_resp_i           ( axi_cop_resp        )
+   );
+ 
+   `AXI_ASSIGN_FROM_REQ(slave[0], axi_ariane_req)
+   `AXI_ASSIGN_TO_RESP(axi_ariane_resp, slave[0])
+ 
++  // ML-KEM co-processor memory port on its own crossbar input.
++  if (ariane_soc::MlkemCopEn) begin : gen_cop_axi
++    `AXI_ASSIGN_FROM_REQ(slave[ariane_soc::MlkemCopMaster], axi_cop_req)
++    `AXI_ASSIGN_TO_RESP(axi_cop_resp, slave[ariane_soc::MlkemCopMaster])
++  end else begin : gen_no_cop_axi
++    assign axi_cop_resp = '0;
++  end
++
+   // -------------
+   // Simulation Helper Functions
+   // -------------
