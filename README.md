@@ -12,10 +12,10 @@ Full specification, measured cycles and status: [mlkem_cop/docs/SPEC.md](mlkem_c
 
 - Phases 1-8 pass in CVA6 Verilator simulation: 100/100 NIST KATs for
   ML-KEM-768, KATs with interrupts on, and the unit tests of every instruction.
-  KeyGen 10,107 / Encaps 10,553 / Decaps 16,702 CPU cycles.
 - Phase 9 (synthesis) is in progress. The poly unit and the load/store unit
-  were pipelined for timing; the poly unit passes its unit testbench, but the
-  full CVA6 regression has not yet been rerun on these two changes.
+  were pipelined for timing, and all CVA6 tests still pass with them
+  (KeyGen 9,900 / Encaps 10,089 / Decaps 16,144 CPU cycles). Place-and-route
+  results are still to come.
 
 ## Layout
 

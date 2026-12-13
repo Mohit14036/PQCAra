@@ -405,8 +405,17 @@ Changes made for timing (not yet measured after place and route):
   PADD/PSUB 137.
 - `mlkem_cop_lsu.sv`: Compress has a three-stage pipeline (bit buffer 192 bits),
   and the d = 12 range check is registered, so PLOAD finishes one cycle later.
-  **Not yet run on CVA6**: the full regression after these two changes is
-  still to be done.
+
+All seven CVA6 tests pass with these changes (2026-12-13), including 100/100
+KATs. KEM operations, CPU cycles (co-processor busy cycles in brackets):
+
+| | Phase 8 | Phase 9 RTL |
+|---|---:|---:|
+| KeyGen | 10,107 (8,798) | 9,900 (8,591) |
+| Encaps | 10,553 (9,967) | 10,089 (9,503) |
+| Decaps | 16,702 (13,893) | 16,144 (13,335) |
+
+The faster BASEMUL outweighs the slightly slower NTT, PADD and PSTORE.
 
 Still open: place and route results at 250 and 300 MHz, power, the whole
 CVA6 + co-processor system, the FPGA top-level connection (`ariane_xilinx.sv`
