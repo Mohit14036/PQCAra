@@ -16,6 +16,25 @@ index 000000000..716d73167
 +${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_mulmod.sv
 +${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_poly.sv
 +${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop.sv
+diff --git a/config/target/mlkem_cv64a6/Flist.cva6_fpga b/config/target/mlkem_cv64a6/Flist.cva6_fpga
+new file mode 100644
+index 000000000..be94cabd2
+--- /dev/null
++++ b/config/target/mlkem_cv64a6/Flist.cva6_fpga
+@@ -0,0 +1,13 @@
++// FPGA sources of CVA6 with the ML-KEM co-processor: the generic FPGA list plus
++// the co-processor (same files as Flist.cva6 of this target).
++-F ${CVA6_REPO_DIR}/corev_apu/fpga/Flist.cva6_fpga
++// The co-processor sources live outside the CVA6 tree in mlkem_cop/hardware/src.
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_pkg.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_polymem.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_lsu.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_dma.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_keccak_core.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_keccak.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_mulmod.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop_poly.sv
++${CVA6_REPO_DIR}/../../mlkem_cop/hardware/src/mlkem_cop.sv
 diff --git a/config/target/mlkem_cv64a6/doc.yml b/config/target/mlkem_cv64a6/doc.yml
 new file mode 100644
 index 000000000..c403f1dfd
