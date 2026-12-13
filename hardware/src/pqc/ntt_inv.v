@@ -1,124 +1,290 @@
 `timescale 1ns/1ps
 `include "pqc_config.vh"
-// ntt_inv.v -- Kyber's inverse NTT (Gentleman-Sande, decimation-in-
-// frequency) plus the final Montgomery-factor scaling pass, matching
-// ref/ntt.c's invntt() EXACTLY:
+// ntt_inv.v -- Kyber's inverse NTT (Gentleman-Sande) with the final scaling
+// pass, bit-exact with ref/ntt.c's invntt() (see ntt_inv_dyn.v for the
+// reference loop).
 //
-//   k = 127;
-//   for(len = 2; len <= 128; len <<= 1)
-//     for(start = 0; start < 256; start = j + len) {
-//       zeta = zetas[k--];
-//       for(j = start; j < start + len; j++) {
-//         t = r[j];
-//         r[j] = barrett_reduce(t + r[j + len]);
-//         r[j + len] = r[j + len] - t;
-//         r[j + len] = fqmul(zeta, r[j + len]);
-//       }
-//     }
-//   for(j = 0; j < 256; j++)
-//     r[j] = fqmul(r[j], f);   // f = 1441 = mont^2/128
+// Wrapper: with few butterflies per cycle (NBF < 8) the variable-address
+// implementation in ntt_inv_dyn.v is small enough; with more, this file's
+// fixed-wiring implementation is used (ntt_inv_static).
 //
-// NBF butterflies per cycle (parameter, power of two, 1..128), each with
-// its own instance of the verified montgomery_reduce.v and barrett_fixed.v
-// cores, then the final scaling pass at NBF coefficients per cycle. Same
-// zetas[128] ROM as ntt_fwd.v. A layer takes 128/NBF cycles, the scaling
-// pass 256/NBF.
-//
-// Butterflies are addressed by a flat index b = 0..127 within a layer so
-// one cycle's NBF butterflies may span several blocks. For layer l
-// (len L = 2 << l):
-//   block = b / L,  j = block*2L + (b mod L),  k = (128 >> l) - 1 - block
-// which visits the same (j, k) pairs as the reference loop (k = 127
-// counting down).
+// ntt_inv_static: NBF butterflies per cycle, 128/NBF steps per layer, 7
+// layers, then a scaling pass of 256/NBF steps -- the same schedule and cycle
+// count as ntt_inv_dyn. Which two coefficients a given butterfly touches is
+// fixed once the layer and the step within the layer are known, so every
+// read and write address below is an elaboration-time constant: a butterfly
+// input is picked from a short list of fixed registers by the step counter,
+// and each coefficient register is written from at most 7 fixed sources (one
+// per layer) plus the scaling pass. That replaces the 256-way variable
+// address multiplexers (and 32 write-address decoders) of the straightforward
+// version, which dominated the area. The scaling pass reuses the butterfly
+// multipliers (operands F and the coefficient).
 
 module ntt_inv #(
     parameter integer NBF = `PQC_NTT_BF
 ) (
-    input  wire         clk,
-    input  wire         rst_n,
-    input  wire         start_i,
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
+    input  wire [4095:0] coeffs_in,
+    output wire [4095:0] coeffs_out,
+    output wire          done
+);
+  generate
+    if (NBF >= 8) begin : g_static
+      ntt_inv_static #(.NBF(NBF)) u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i),
+          .coeffs_in(coeffs_in), .coeffs_out(coeffs_out), .done(done));
+    end else begin : g_dyn
+      wire [4095:0] co;  wire dn;
+      ntt_inv_dyn #(.NBF(NBF)) u_blk (.clk(clk), .rst_n(rst_n), .start_i(start_i),
+          .coeffs_in(coeffs_in), .coeffs_out(co), .done(dn));
+      assign coeffs_out = co;
+      assign done       = dn;
+    end
+  endgenerate
+endmodule
+
+module ntt_inv_static #(
+    parameter integer NBF = 16
+) (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          start_i,
     input  wire [4095:0] coeffs_in,
     output reg  [4095:0] coeffs_out,
     output reg           done
 );
-
-  reg signed [15:0] zetas [0:127];
-  initial begin
-    zetas[0]=-1044;  zetas[1]=-758;   zetas[2]=-359;   zetas[3]=-1517;
-    zetas[4]=1493;   zetas[5]=1422;   zetas[6]=287;    zetas[7]=202;
-    zetas[8]=-171;   zetas[9]=622;    zetas[10]=1577;  zetas[11]=182;
-    zetas[12]=962;   zetas[13]=-1202; zetas[14]=-1474; zetas[15]=1468;
-    zetas[16]=573;   zetas[17]=-1325; zetas[18]=264;   zetas[19]=383;
-    zetas[20]=-829;  zetas[21]=1458;  zetas[22]=-1602; zetas[23]=-130;
-    zetas[24]=-681;  zetas[25]=1017;  zetas[26]=732;   zetas[27]=608;
-    zetas[28]=-1542; zetas[29]=411;   zetas[30]=-205;  zetas[31]=-1571;
-    zetas[32]=1223;  zetas[33]=652;   zetas[34]=-552;  zetas[35]=1015;
-    zetas[36]=-1293; zetas[37]=1491;  zetas[38]=-282;  zetas[39]=-1544;
-    zetas[40]=516;   zetas[41]=-8;    zetas[42]=-320;  zetas[43]=-666;
-    zetas[44]=-1618; zetas[45]=-1162; zetas[46]=126;   zetas[47]=1469;
-    zetas[48]=-853;  zetas[49]=-90;   zetas[50]=-271;  zetas[51]=830;
-    zetas[52]=107;   zetas[53]=-1421; zetas[54]=-247;  zetas[55]=-951;
-    zetas[56]=-398;  zetas[57]=961;   zetas[58]=-1508; zetas[59]=-725;
-    zetas[60]=448;   zetas[61]=-1065; zetas[62]=677;   zetas[63]=-1275;
-    zetas[64]=-1103; zetas[65]=430;   zetas[66]=555;   zetas[67]=843;
-    zetas[68]=-1251; zetas[69]=871;   zetas[70]=1550;  zetas[71]=105;
-    zetas[72]=422;   zetas[73]=587;   zetas[74]=177;   zetas[75]=-235;
-    zetas[76]=-291;  zetas[77]=-460;  zetas[78]=1574;  zetas[79]=1653;
-    zetas[80]=-246;  zetas[81]=778;   zetas[82]=1159;  zetas[83]=-147;
-    zetas[84]=-777;  zetas[85]=1483;  zetas[86]=-602;  zetas[87]=1119;
-    zetas[88]=-1590; zetas[89]=644;   zetas[90]=-872;  zetas[91]=349;
-    zetas[92]=418;   zetas[93]=329;   zetas[94]=-156;  zetas[95]=-75;
-    zetas[96]=817;   zetas[97]=1097;  zetas[98]=603;   zetas[99]=610;
-    zetas[100]=1322; zetas[101]=-1285;zetas[102]=-1465;zetas[103]=384;
-    zetas[104]=-1215;zetas[105]=-136; zetas[106]=1218; zetas[107]=-1335;
-    zetas[108]=-874; zetas[109]=220;  zetas[110]=-1187;zetas[111]=-1659;
-    zetas[112]=-1185;zetas[113]=-1530;zetas[114]=-1278;zetas[115]=794;
-    zetas[116]=-1510;zetas[117]=-854; zetas[118]=-870; zetas[119]=478;
-    zetas[120]=-108; zetas[121]=-308; zetas[122]=996;  zetas[123]=991;
-    zetas[124]=958;  zetas[125]=-1460;zetas[126]=1522; zetas[127]=1628;
-  end
-
-  reg signed [15:0] mem [0:255];
+  localparam integer SS  = 128 / NBF;   // steps per layer
+  localparam integer NSC = 256 / NBF;   // steps in the scaling pass
   localparam signed [15:0] F = 16'sd1441;
 
-  reg [2:0] layer_r;   // 0..6, len = 2 << layer_r
-  reg [7:0] b_r;       // first butterfly of this cycle, steps by NBF
-  reg [8:0] scale_j;   // first coefficient of this cycle's scaling group
+  // zetas[idx] of the reference (idx 0..127)
+  function signed [15:0] zeta_val(input [6:0] idx);
+    case (idx)
+        7'd0: zeta_val = -1044;
+        7'd1: zeta_val = -758;
+        7'd2: zeta_val = -359;
+        7'd3: zeta_val = -1517;
+        7'd4: zeta_val = 1493;
+        7'd5: zeta_val = 1422;
+        7'd6: zeta_val = 287;
+        7'd7: zeta_val = 202;
+        7'd8: zeta_val = -171;
+        7'd9: zeta_val = 622;
+        7'd10: zeta_val = 1577;
+        7'd11: zeta_val = 182;
+        7'd12: zeta_val = 962;
+        7'd13: zeta_val = -1202;
+        7'd14: zeta_val = -1474;
+        7'd15: zeta_val = 1468;
+        7'd16: zeta_val = 573;
+        7'd17: zeta_val = -1325;
+        7'd18: zeta_val = 264;
+        7'd19: zeta_val = 383;
+        7'd20: zeta_val = -829;
+        7'd21: zeta_val = 1458;
+        7'd22: zeta_val = -1602;
+        7'd23: zeta_val = -130;
+        7'd24: zeta_val = -681;
+        7'd25: zeta_val = 1017;
+        7'd26: zeta_val = 732;
+        7'd27: zeta_val = 608;
+        7'd28: zeta_val = -1542;
+        7'd29: zeta_val = 411;
+        7'd30: zeta_val = -205;
+        7'd31: zeta_val = -1571;
+        7'd32: zeta_val = 1223;
+        7'd33: zeta_val = 652;
+        7'd34: zeta_val = -552;
+        7'd35: zeta_val = 1015;
+        7'd36: zeta_val = -1293;
+        7'd37: zeta_val = 1491;
+        7'd38: zeta_val = -282;
+        7'd39: zeta_val = -1544;
+        7'd40: zeta_val = 516;
+        7'd41: zeta_val = -8;
+        7'd42: zeta_val = -320;
+        7'd43: zeta_val = -666;
+        7'd44: zeta_val = -1618;
+        7'd45: zeta_val = -1162;
+        7'd46: zeta_val = 126;
+        7'd47: zeta_val = 1469;
+        7'd48: zeta_val = -853;
+        7'd49: zeta_val = -90;
+        7'd50: zeta_val = -271;
+        7'd51: zeta_val = 830;
+        7'd52: zeta_val = 107;
+        7'd53: zeta_val = -1421;
+        7'd54: zeta_val = -247;
+        7'd55: zeta_val = -951;
+        7'd56: zeta_val = -398;
+        7'd57: zeta_val = 961;
+        7'd58: zeta_val = -1508;
+        7'd59: zeta_val = -725;
+        7'd60: zeta_val = 448;
+        7'd61: zeta_val = -1065;
+        7'd62: zeta_val = 677;
+        7'd63: zeta_val = -1275;
+        7'd64: zeta_val = -1103;
+        7'd65: zeta_val = 430;
+        7'd66: zeta_val = 555;
+        7'd67: zeta_val = 843;
+        7'd68: zeta_val = -1251;
+        7'd69: zeta_val = 871;
+        7'd70: zeta_val = 1550;
+        7'd71: zeta_val = 105;
+        7'd72: zeta_val = 422;
+        7'd73: zeta_val = 587;
+        7'd74: zeta_val = 177;
+        7'd75: zeta_val = -235;
+        7'd76: zeta_val = -291;
+        7'd77: zeta_val = -460;
+        7'd78: zeta_val = 1574;
+        7'd79: zeta_val = 1653;
+        7'd80: zeta_val = -246;
+        7'd81: zeta_val = 778;
+        7'd82: zeta_val = 1159;
+        7'd83: zeta_val = -147;
+        7'd84: zeta_val = -777;
+        7'd85: zeta_val = 1483;
+        7'd86: zeta_val = -602;
+        7'd87: zeta_val = 1119;
+        7'd88: zeta_val = -1590;
+        7'd89: zeta_val = 644;
+        7'd90: zeta_val = -872;
+        7'd91: zeta_val = 349;
+        7'd92: zeta_val = 418;
+        7'd93: zeta_val = 329;
+        7'd94: zeta_val = -156;
+        7'd95: zeta_val = -75;
+        7'd96: zeta_val = 817;
+        7'd97: zeta_val = 1097;
+        7'd98: zeta_val = 603;
+        7'd99: zeta_val = 610;
+        7'd100: zeta_val = 1322;
+        7'd101: zeta_val = -1285;
+        7'd102: zeta_val = -1465;
+        7'd103: zeta_val = 384;
+        7'd104: zeta_val = -1215;
+        7'd105: zeta_val = -136;
+        7'd106: zeta_val = 1218;
+        7'd107: zeta_val = -1335;
+        7'd108: zeta_val = -874;
+        7'd109: zeta_val = 220;
+        7'd110: zeta_val = -1187;
+        7'd111: zeta_val = -1659;
+        7'd112: zeta_val = -1185;
+        7'd113: zeta_val = -1530;
+        7'd114: zeta_val = -1278;
+        7'd115: zeta_val = 794;
+        7'd116: zeta_val = -1510;
+        7'd117: zeta_val = -854;
+        7'd118: zeta_val = -870;
+        7'd119: zeta_val = 478;
+        7'd120: zeta_val = -108;
+        7'd121: zeta_val = -308;
+        7'd122: zeta_val = 996;
+        7'd123: zeta_val = 991;
+        7'd124: zeta_val = 958;
+        7'd125: zeta_val = -1460;
+        7'd126: zeta_val = 1522;
+        7'd127: zeta_val = 1628;
+      default: zeta_val = 16'sd0;
+    endcase
+  endfunction
 
-  wire [8:0]         len_w = 9'd2 << layer_r;
-  wire [8:0]         bj  [0:NBF-1];
-  wire signed [15:0] blo [0:NBF-1];   // new r[j]
-  wire signed [15:0] bhi [0:NBF-1];   // new r[j+len]
-  wire signed [15:0] sco [0:NBF-1];   // scaled coefficient
-  genvar gb;
-  generate
-    for (gb = 0; gb < NBF; gb = gb + 1) begin : g_bf
-      wire [7:0] b   = b_r + gb;
-      wire [7:0] blk = b >> (layer_r + 3'd1);
-      wire [7:0] off = b & (len_w[7:0] - 8'd1);
-      wire [7:0] k   = (8'd128 >> layer_r) - 8'd1 - blk;
-      assign bj[gb]  = ({1'b0, blk} << (layer_r + 3'd2)) | {1'b0, off};
-      wire signed [15:0] rj   = mem[bj[gb]];
-      wire signed [15:0] rjl  = mem[bj[gb] + len_w];
-      wire signed [15:0] zeta = zetas[k];
-      wire signed [16:0] sum_ext = rj + rjl;          // barrett_reduce(t + r[j+len])
-      wire signed [15:0] barrett_in = sum_ext[15:0];
-      barrett i_barrett (.a(barrett_in), .r(blo[gb]));
-      wire signed [15:0] diff = rjl - rj;             // r[j+len] - t
-      wire signed [31:0] prod_bf = zeta * diff;
-      montgomery_reduce i_fqmul_bf (.a(prod_bf), .r(bhi[gb]));
+  // Layer l (0..6) works on pairs (j, j+len), len = 2 << l; butterflies of a
+  // layer are numbered b = 0..127 as in ntt_inv_dyn:
+  //   blk = b / len,  off = b % len,  j = blk*2*len + off,  k = (128 >> l) - 1 - blk
+  function integer f_len(input integer l);  f_len = 2 << l; endfunction
+  function integer f_jlo(input integer l, input integer b);
+    f_jlo = (b / f_len(l)) * 2 * f_len(l) + (b % f_len(l));
+  endfunction
+  function integer f_k(input integer l, input integer b);
+    f_k = (128 >> l) - 1 - (b / f_len(l));
+  endfunction
+  // For coefficient a in layer l: the butterfly it belongs to and whether it is the upper one
+  function integer f_hi(input integer l, input integer a);
+    f_hi = ((a % (2 * f_len(l))) >= f_len(l)) ? 1 : 0;
+  endfunction
+  function integer f_b(input integer l, input integer a);
+    f_b = (a / (2 * f_len(l))) * f_len(l) + (a % f_len(l));
+  endfunction
 
-      wire signed [15:0] scale_in = mem[scale_j + gb];
-      wire signed [31:0] prod_sc  = scale_in * F;
-      montgomery_reduce i_fqmul_sc (.a(prod_sc), .r(sco[gb]));
-    end
-  endgenerate
-
-  wire last_in_layer = (b_r == 8'd128 - NBF);
+  reg signed [15:0] r [0:255];
+  reg [2:0] layer_r;                 // 0..6
+  reg [7:0] sub_r;                   // step within the layer, 0..SS-1
+  reg [7:0] step_r;                  // layer_r * SS + sub_r
+  reg [7:0] scale_r;                 // step of the scaling pass
 
   typedef enum logic [1:0] {IDLE, RUN, SCALE, DONE} state_e;
   state_e state_q, state_d;
-  integer li, bi;
+
+  wire signed [15:0] blo [0:NBF-1];  // new r[j]
+  wire signed [15:0] mo  [0:NBF-1];  // new r[j+len] (RUN) or scaled coefficient (SCALE)
+
+  genvar gb, gl, gs, ga;
+  generate
+    for (gb = 0; gb < NBF; gb = gb + 1) begin : g_bf
+      // Fixed candidates, one per (layer, step)
+      wire signed [15:0] rj_c   [0:7*SS-1];
+      wire signed [15:0] rjl_c  [0:7*SS-1];
+      wire signed [15:0] zeta_c [0:7*SS-1];
+      for (gl = 0; gl < 7; gl = gl + 1) begin : g_l
+        for (gs = 0; gs < SS; gs = gs + 1) begin : g_s
+          localparam integer B = gs * NBF + gb;
+          assign rj_c  [gl*SS + gs] = r[f_jlo(gl, B)];
+          assign rjl_c [gl*SS + gs] = r[f_jlo(gl, B) + f_len(gl)];
+          assign zeta_c[gl*SS + gs] = zeta_val(f_k(gl, B));
+        end
+      end
+      wire signed [15:0] sc_c [0:NSC-1];
+      for (gs = 0; gs < NSC; gs = gs + 1) begin : g_sc
+        assign sc_c[gs] = r[gs * NBF + gb];
+      end
+
+      wire signed [15:0] rj       = rj_c  [step_r];
+      wire signed [15:0] rjl      = rjl_c [step_r];
+      wire signed [15:0] zeta     = zeta_c[step_r];
+      wire signed [15:0] scale_in = sc_c  [scale_r];
+
+      wire signed [16:0] sum_ext   = rj + rjl;
+      wire signed [15:0] barrett_in = sum_ext[15:0];
+      barrett i_barrett (.a(barrett_in), .r(blo[gb]));
+
+      // One multiplier per slot, shared by the butterflies and the scaling pass
+      wire signed [15:0] diff = rjl - rj;
+      wire signed [15:0] mul_a = (state_q == SCALE) ? scale_in : zeta;
+      wire signed [15:0] mul_b = (state_q == SCALE) ? F        : diff;
+      wire signed [31:0] prod  = mul_a * mul_b;
+      montgomery_reduce i_fqmul (.a(prod), .r(mo[gb]));
+    end
+
+    // Coefficient registers: each is written by at most one fixed source per layer
+    for (ga = 0; ga < 256; ga = ga + 1) begin : g_r
+      wire [6:0] hit;
+      wire signed [15:0] cand [0:6];
+      for (gl = 0; gl < 7; gl = gl + 1) begin : g_l
+        assign hit[gl]  = (state_q == RUN) && (step_r == gl*SS + f_b(gl, ga) / NBF);
+        assign cand[gl] = f_hi(gl, ga) ? mo[f_b(gl, ga) % NBF] : blo[f_b(gl, ga) % NBF];
+      end
+      wire sc_hit = (state_q == SCALE) && (scale_r == ga / NBF);
+      reg signed [15:0] run_val;
+      integer q;
+      always @(*) begin
+        run_val = 16'sd0;
+        for (q = 0; q < 7; q = q + 1) if (hit[q]) run_val = cand[q];
+      end
+      always @(posedge clk) begin
+        if (state_q == IDLE && start_i) r[ga] <= coeffs_in[16*ga +: 16];
+        else if (|hit)                  r[ga] <= run_val;
+        else if (sc_hit)                r[ga] <= mo[ga % NBF];
+      end
+    end
+  endgenerate
+
+  wire last_in_layer = (sub_r == SS - 1);
+  integer li;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -130,33 +296,23 @@ module ntt_inv #(
         IDLE: begin
           done <= 1'b0;
           if (start_i) begin
-            for (li = 0; li < 256; li = li + 1)
-              mem[li] = coeffs_in[16*li +: 16];
-            layer_r <= 3'd0;
-            b_r     <= 8'd0;
+            layer_r <= 3'd0;  sub_r <= 8'd0;  step_r <= 8'd0;
           end
         end
         RUN: begin
-          for (bi = 0; bi < NBF; bi = bi + 1) begin
-            mem[bj[bi]]         <= blo[bi];
-            mem[bj[bi] + len_w] <= bhi[bi];
-          end
+          step_r <= step_r + 8'd1;
           if (last_in_layer) begin
             layer_r <= layer_r + 3'd1;
-            b_r     <= 8'd0;
-            if (layer_r == 3'd6) scale_j <= 9'd0;   // move to final scaling pass
+            sub_r   <= 8'd0;
+            if (layer_r == 3'd6) scale_r <= 8'd0;   // move on to the scaling pass
           end else begin
-            b_r <= b_r + NBF;
+            sub_r <= sub_r + 8'd1;
           end
         end
-        SCALE: begin
-          for (bi = 0; bi < NBF; bi = bi + 1)
-            mem[scale_j + bi] <= sco[bi];
-          scale_j <= scale_j + NBF;
-        end
+        SCALE: scale_r <= scale_r + 8'd1;
         DONE: begin
           for (li = 0; li < 256; li = li + 1)
-            coeffs_out[16*li +: 16] <= mem[li];
+            coeffs_out[16*li +: 16] <= r[li];
           done <= 1'b1;
         end
         default: ;
@@ -169,10 +325,9 @@ module ntt_inv #(
     case (state_q)
       IDLE:  if (start_i) state_d = RUN;
       RUN:   if (last_in_layer && layer_r == 3'd6) state_d = SCALE;
-      SCALE: if (scale_j == 9'd256 - NBF) state_d = DONE;
+      SCALE: if (scale_r == NSC - 1) state_d = DONE;
       DONE:  state_d = IDLE;
       default: state_d = IDLE;
     endcase
   end
-
 endmodule

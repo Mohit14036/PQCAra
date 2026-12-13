@@ -39,6 +39,7 @@ sources:
     - hardware/src/pqc/keccak_sponge.v
     - hardware/src/pqc/poly_cbd_eta2.v
     - hardware/src/pqc/ntt_fwd.v
+    - hardware/src/pqc/ntt_inv_dyn.v
     - hardware/src/pqc/ntt_inv.v
     - hardware/src/pqc/poly_basemul_montgomery.v
     - hardware/src/pqc/kyber_poly_mul_top.v

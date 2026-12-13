@@ -43,6 +43,26 @@ module keccak_sponge #(
 
     localparam FULL_BLOCKS = IN_LEN / RATE_BYTES;
     localparam TAIL_BYTES  = IN_LEN % RATE_BYTES;
+    // Number of output blocks squeezed (the last one may be partial).
+    localparam SQ_BLOCKS   = (OUT_LEN + RATE_BYTES - 1) / RATE_BYTES;
+    // Block counters are sized to the block count, so every byte position
+    // below is a compile-time constant and only whole blocks are selected.
+    localparam NB          = (FULL_BLOCKS > 0) ? FULL_BLOCKS : 1;
+    localparam BW          = (NB > 1) ? $clog2(NB) : 1;
+    localparam SW          = (SQ_BLOCKS > 1) ? $clog2(SQ_BLOCKS) : 1;
+
+    // The full input blocks, one RATE_BYTES slice each (fixed wiring).
+    wire [8*RATE_BYTES-1:0] full_blk [0:NB-1];
+    genvar gb;
+    generate
+        for (gb = 0; gb < NB; gb = gb + 1) begin : g_blk
+            if (gb < FULL_BLOCKS) begin : g_real
+                assign full_blk[gb] = in_bytes[8*RATE_BYTES*gb +: 8*RATE_BYTES];
+            end else begin : g_none
+                assign full_blk[gb] = {(8*RATE_BYTES){1'b0}};
+            end
+        end
+    endgenerate
 
     // Compile-time-constant padding mask: PAD_BYTE at byte position
     // TAIL_BYTES, and 0x80 at byte position RATE_BYTES-1, correctly
@@ -80,10 +100,9 @@ module keccak_sponge #(
                FINISH           = 4'd10;
     reg [3:0] state_r;
 
-    integer block_idx;
-    integer sq_count;
-    integer p;
-    integer bytes_this_block;
+    reg [BW-1:0] block_idx;   // which full input block is absorbed next
+    reg [SW-1:0] sq_blk;      // which output block is squeezed next
+    integer p, b;
     reg [1599:0] tmp;
 
     always @(posedge clk or negedge rst_n) begin
@@ -92,7 +111,7 @@ module keccak_sponge #(
             done       <= 1'b0;
             perm_start <= 1'b0;
             block_idx  <= 0;
-            sq_count   <= 0;
+            sq_blk     <= 0;
             st         <= 1600'd0;
             out_bytes  <= {(8*OUT_LEN){1'b0}};
         end else begin
@@ -104,7 +123,7 @@ module keccak_sponge #(
                     if (start_i) begin
                         st        <= 1600'd0;
                         block_idx <= 0;
-                        sq_count  <= 0;
+                        sq_blk    <= 0;
                         if (FULL_BLOCKS > 0)
                             state_r <= ABSORB_FULL_XOR;
                         else
@@ -114,10 +133,9 @@ module keccak_sponge #(
 
                 // ---- absorb a full RATE_BYTES block, no padding ----
                 ABSORB_FULL_XOR: begin
+                    // XOR the selected input block into the rate part.
                     tmp = st;
-                    for (p = 0; p < RATE_BYTES; p = p + 1)
-                        tmp[8*p +: 8] = tmp[8*p +: 8] ^
-                            in_bytes[8*(block_idx*RATE_BYTES + p) +: 8];
+                    tmp[8*RATE_BYTES-1:0] = tmp[8*RATE_BYTES-1:0] ^ full_blk[block_idx];
                     st      <= tmp;
                     state_r <= ABSORB_FULL_PERM;
                 end
@@ -128,7 +146,7 @@ module keccak_sponge #(
                 ABSORB_FULL_WAIT: begin
                     if (perm_done) begin
                         st <= perm_out;
-                        if (block_idx == FULL_BLOCKS - 1)
+                        if (block_idx == NB - 1)
                             state_r <= ABSORB_TAIL_XOR;
                         else begin
                             block_idx <= block_idx + 1;
@@ -161,16 +179,20 @@ module keccak_sponge #(
 
                 // ---- squeeze OUT_LEN bytes, permuting between blocks ----
                 SQUEEZE_EXTRACT: begin
-                    bytes_this_block = (OUT_LEN - sq_count < RATE_BYTES) ?
-                                        (OUT_LEN - sq_count) : RATE_BYTES;
-                    for (p = 0; p < bytes_this_block; p = p + 1)
-                        out_bytes[8*(sq_count+p) +: 8] <= st[8*p +: 8];
-                    if (sq_count + bytes_this_block >= OUT_LEN) begin
-                        sq_count <= sq_count + bytes_this_block;
-                        state_r  <= FINISH;
+                    // Copy the rate bytes into output block sq_blk. Both
+                    // loops have constant bounds, so each output byte has a
+                    // fixed source byte and is only enabled by sq_blk; the
+                    // last block keeps only the bytes up to OUT_LEN.
+                    for (b = 0; b < SQ_BLOCKS; b = b + 1)
+                        if (sq_blk == b)
+                            for (p = 0; p < RATE_BYTES; p = p + 1)
+                                if (b*RATE_BYTES + p < OUT_LEN)
+                                    out_bytes[8*(b*RATE_BYTES + p) +: 8] <= st[8*p +: 8];
+                    if (sq_blk == SQ_BLOCKS - 1) begin
+                        state_r <= FINISH;
                     end else begin
-                        sq_count <= sq_count + bytes_this_block;
-                        state_r  <= SQUEEZE_PERM;
+                        sq_blk  <= sq_blk + 1'b1;
+                        state_r <= SQUEEZE_PERM;
                     end
                 end
                 SQUEEZE_PERM: begin

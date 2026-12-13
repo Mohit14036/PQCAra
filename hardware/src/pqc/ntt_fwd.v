@@ -122,7 +122,7 @@ module ntt_fwd #(
           done <= 1'b0;
           if (start_i) begin
             for (li = 0; li < 256; li = li + 1)
-              mem[li] = coeffs_in[16*li +: 16];
+              mem[li] <= coeffs_in[16*li +: 16];
             layer_r <= 3'd0;
             b_r     <= 8'd0;
           end

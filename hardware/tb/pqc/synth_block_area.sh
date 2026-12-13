@@ -19,12 +19,15 @@ ARA=$(cd "$PQC/../../.." && pwd)
 SRC=$ARA/hardware/src/pqc
 YOSYS=${YOSYS:-yosys}
 OUT=$(mktemp -d)
+# Blocks split over several files (e.g. ntt_inv.v + ntt_inv_dyn.v) keep the helper in <top>_*.v
+EXTRA=$(ls "$SRC/${TOP}"_*.v 2>/dev/null | tr '\n' ' ')
 "$YOSYS" -q -p "read_verilog -sv -I$ARA/hardware/include $* \
-  $SRC/montgomery_reduce.v $SRC/barrett_fixed.v $SRC/$TOP.v; \
+  $SRC/montgomery_reduce.v $SRC/barrett_fixed.v $EXTRA $SRC/$TOP.v; \
   synth_ecp5 -top $TOP; tee -q -o $OUT/stat stat; \
   select -set comb t:TRELLIS_FF %n; tee -q -o $OUT/ltp ltp -noff @comb" > "$OUT/log" 2>&1 \
   || { tail -20 "$OUT/log"; exit 1; }
 num() { grep -oP "\\d+(?=\\s+$1\$)" "$OUT/stat" || echo 0; }
-printf '%s %s: LUT4=%s FF=%s MULT18X18D=%s depth=%s\n' "$TOP" "$*" \
-  "$(num LUT4)" "$(num TRELLIS_FF)" "$(num MULT18X18D)" "$(grep -oP 'length=\K\d+' "$OUT/ltp")"
+# LUT-eq counts a carry cell (CCU2C) as two LUTs
+printf '%s %s: LUT4=%s CCU2C=%s LUT-eq=%s FF=%s MULT18X18D=%s depth=%s\n' "$TOP" "$*" \
+  "$(num LUT4)" "$(num CCU2C)" "$(( $(num LUT4) + 2 * $(num CCU2C) ))" "$(num TRELLIS_FF)" "$(num MULT18X18D)" "$(grep -oP 'length=\K\d+' "$OUT/ltp")"
 rm -rf "$OUT"

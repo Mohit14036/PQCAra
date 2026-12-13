@@ -291,6 +291,10 @@ module ara_sequencer import ara_pkg::*; import rvv_pkg::*; import cf_math_pkg::i
       [VMVXS:VFMVFS]:
         for (int i = 0; i < NrVFUs; i++)
           if (i == VFU_None) target_vfus[i] = 1'b1;
+      // Post-quantum-crypto (ML-KEM) operations run on the PQC unit in each lane
+      [VPQC_MONTMUL:VPQC_CMOV]:
+        for (int i = 0; i < NrVFUs; i++)
+          if (i == VFU_Pqc) target_vfus[i] = 1'b1;
     endcase
   endfunction : target_vfus
 

@@ -66,6 +66,12 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
     // alu_result_req_o/... in valu.sv)
     output logic                     pqc_result_req_o,
     output vid_t                     pqc_result_id_o,
+    // High on the write after which no word of this instruction's result is
+    // still to come. Ara releases instructions that read the destination
+    // register when the first result word is written; whole-object results
+    // are written at the end of a long compute phase, so they are released
+    // only at the last word.
+    output logic                     pqc_result_last_o,
     output vaddr_t                   pqc_result_addr_o,
     output elen_t                    pqc_result_wdata_o,
     output logic          [7:0]       pqc_result_be_o,   // strb_t = ELEN/8 = 8 bits
@@ -207,18 +213,28 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
   // Compute blocks (all previously verified standalone). Each has its own
   // start pulse (one-hot by op_q) and its own done; done/outputs are muxed.
   // ---------------------------------------------------------------
+  // VPQC_KECCAKPERM and VPQC_POLYMUL are stand-alone instructions: the ML-KEM
+  // program never uses them (it uses the sponge and NTT/basemul ops below).
+  // With PQC_STANDALONE_OPS = 0 they are not built and complete at once with
+  // a zero result, which saves roughly a quarter of the unit's area.
   wire [1599:0] keccak_state_out;  wire keccak_done;
-  keccak_f1600 u_keccak (.clk(clk_i), .rst_n(rst_ni), .start(launch && op_q == VPQC_KECCAKPERM),
-                          .state_in(bufA[1599:0]), .state_out(keccak_state_out), .done(keccak_done));
+  wire [4095:0] poly_mul_c_out;    wire poly_mul_done;
+  generate
+    if (`PQC_STANDALONE_OPS != 0) begin : g_standalone
+      keccak_f1600 u_keccak (.clk(clk_i), .rst_n(rst_ni), .start(launch && op_q == VPQC_KECCAKPERM),
+                              .state_in(bufA[1599:0]), .state_out(keccak_state_out), .done(keccak_done));
+      kyber_poly_mul_top u_poly_mul (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_POLYMUL),
+                                      .a_in(bufA[4095:0]), .b_in(bufB[4095:0]),
+                                      .c_out(poly_mul_c_out), .done(poly_mul_done));
+    end else begin : g_no_standalone
+      assign keccak_state_out = 1600'd0;  assign keccak_done   = 1'b1;
+      assign poly_mul_c_out   = 4096'd0;  assign poly_mul_done = 1'b1;
+    end
+  endgenerate
 
   wire [4095:0] cbd_coeffs_out;  wire cbd_done;
   poly_cbd_eta2 u_cbd (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_CBD2),
                         .buf_in(bufA[1023:0]), .coeffs_out(cbd_coeffs_out), .done(cbd_done));
-
-  wire [4095:0] poly_mul_c_out;  wire poly_mul_done;
-  kyber_poly_mul_top u_poly_mul (.clk(clk_i), .rst_n(rst_ni), .start_i(launch && op_q == VPQC_POLYMUL),
-                                  .a_in(bufA[4095:0]), .b_in(bufB[4095:0]),
-                                  .c_out(poly_mul_c_out), .done(poly_mul_done));
 
   // sponges
   wire [511:0]  sp_g33_out;   wire sp_g33_done;
@@ -452,6 +468,9 @@ module vfu_pqc import ara_pkg::*; import cf_math_pkg::idx_width; #(
                              (state_q == STREAM && gather_valid) ||
                              (state_q == SCATTER);
   assign pqc_result_id_o  = id_q;
+  assign pqc_result_last_o = (state_q == SCATTER) ? (elem_cnt == nout_c - 8'd1) :
+                             (state_q == STREAM)  ? (elem_cnt == nin_c  - 8'd1) :
+                                                    1'b1;
   assign pqc_result_addr_o = vaddr_t'(vd_base_q + {56'd0, elem_cnt});
   assign pqc_result_be_o  = 8'hFF;
 

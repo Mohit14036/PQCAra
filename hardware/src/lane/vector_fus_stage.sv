@@ -73,6 +73,7 @@ module vector_fus_stage import ara_pkg::*; import rvv_pkg::*; import cf_math_pkg
     // Post-quantum-crypto VFU (VPQC_MONTMUL/BARRETT/KECCAKPERM/CBD2)
     output logic                              pqc_result_req_o,
     output vid_t                              pqc_result_id_o,
+    output logic                              pqc_result_last_o,
     output vaddr_t                            pqc_result_addr_o,
     output elen_t                             pqc_result_wdata_o,
     output strb_t                             pqc_result_be_o,
@@ -250,6 +251,7 @@ module vector_fus_stage import ara_pkg::*; import rvv_pkg::*; import cf_math_pkg
     // Interface with the vector register file
     .pqc_result_req_o     (pqc_result_req_o      ),
     .pqc_result_id_o      (pqc_result_id_o       ),
+    .pqc_result_last_o    (pqc_result_last_o     ),
     .pqc_result_addr_o    (pqc_result_addr_o     ),
     .pqc_result_wdata_o   (pqc_result_wdata_o    ),
     .pqc_result_be_o      (pqc_result_be_o       ),

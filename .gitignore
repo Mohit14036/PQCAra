@@ -50,3 +50,7 @@ hardware/tb/pqc/*.fst
 hardware/tb/pqc/*.vcd
 hardware/tb/pqc/*.bak
 hardware/tb/pqc/*.gtkw
+# ML-KEM program build products and the pqc-configuration simulator build
+apps/mlkem/data.S
+apps/mlkem/*.o
+hardware/build_pqc/

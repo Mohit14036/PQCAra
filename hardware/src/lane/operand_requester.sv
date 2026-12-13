@@ -68,6 +68,7 @@ module operand_requester import ara_pkg::*; import rvv_pkg::*; #(
     // Post-quantum-crypto VFU
     input  logic                                       pqc_result_req_i,
     input  vid_t                                       pqc_result_id_i,
+    input  logic                                       pqc_result_last_i,
     input  vaddr_t                                     pqc_result_addr_i,
     input  elen_t                                      pqc_result_wdata_i,
     input  strb_t                                      pqc_result_be_i,
@@ -199,7 +200,8 @@ module operand_requester import ara_pkg::*; import rvv_pkg::*; #(
     vinsn_result_written_d[masku_result_id] |= masku_result_gnt;
     vinsn_result_written_d[ldu_result_id] |= ldu_result_gnt;
     vinsn_result_written_d[sldu_result_id] |= sldu_result_gnt;
-    vinsn_result_written_d[pqc_result_id_i] |= pqc_result_gnt_o;
+    // Only the last word counts: a reader released earlier could overtake the writer
+    vinsn_result_written_d[pqc_result_id_i] |= pqc_result_gnt_o & pqc_result_last_i;
   end
 
   always_ff @(posedge clk_i or negedge rst_ni) begin: p_vinsn_result_written_ff

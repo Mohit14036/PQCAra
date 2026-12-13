@@ -80,6 +80,13 @@ module cva6_accel_first_pass_decoder import rvv_pkg::*; import ariane_pkg::*; #(
         endcase
       end
 
+      // Post-quantum-crypto (ML-KEM) instructions: R-type words in the RISC-V
+      // custom-1 opcode space. rd/rs1/rs2 name vector registers, not scalar
+      // ones, so no scalar register is read or written.
+      riscv::OpcodeCustom1: begin
+        is_accel_o = 1'b1;
+      end
+
       // Memory vector operations
       riscv::OpcodeLoadFp,
       riscv::OpcodeStoreFp: begin

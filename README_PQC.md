@@ -161,6 +161,56 @@ make riscv_tests_simv
 cd -
 ```
 
+## 9. ML-KEM-768 on the whole Ara system (CVA6 + Ara + PQC unit)
+
+Sections 1-8 drive one lane from a testbench. This section runs ML-KEM as a
+real program: CVA6 fetches and issues every instruction, Ara's dispatcher and
+sequencer decode them, and the PQC unit in each lane executes them.
+
+- **Encoding.** Each `VPQC_*` operation is one 32-bit R-type word in the RISC-V
+  custom-1 opcode (`0x2b`): `funct7` = operation index (0..28, the order of
+  `VPQC_*` in `ara_op_e`), `rs2`/`rs1`/`rd` = first source / second source /
+  destination *vector* register. The element count is `vl` (SEW = 64).
+  Decoded in `cva6_accel_first_pass_decoder.sv` and `ara_dispatcher.sv`.
+- **Configuration.** `config/pqc.mk`: 2 lanes, VLEN 16384 (the 2400-byte
+  secret key must fit in one lane's slice of a register group).
+- **Program.** `apps/mlkem/main.c` (sequence identical to the lane-level
+  program: 58 / 61 / 77 VPQC instructions for KeyGen / Encaps / Decaps);
+  `apps/mlkem/vpqc.h` holds the instruction wrappers. The unit works on a whole
+  object inside one lane, so every lane is given the same data (word *k* at
+  index `k*NR_LANES + lane`).
+
+```bash
+make -C hardware verilate config=pqc buildpath=build_pqc
+python3 apps/mlkem/tools/gen_vec.py kyber_kem_hardware/kyber_package/vectors/vecs_kemtop_nist/kat_vec_0.txt > apps/mlkem/vec.h
+make -C apps bin/mlkem config=pqc
+(cd hardware && build_pqc/verilator/Vara_tb_verilator -l ram,../apps/bin/mlkem,elf)
+apps/mlkem/tools/run_kat.sh 0 99 6        # all 100 NIST vectors, 6 in parallel
+```
+
+the CVA6 retirement trace, `trace_hart_0.dasm`, between marker no-ops):
+
+| Phase | Cycles |
+|-------|-------:|
+| KeyGen | 30,630 |
+| Encaps | 30,856 |
+| Decaps | 41,250 |
+
+Objects stay in the lane layout between instructions (`vpqc_op` loads its
+operands, issues the instruction and stores the result in place), so the CPU
+copy loops of the first version are gone: scalar instructions per KeyGen fell
+from about 52,000 to about 2,300. Only vector 0 has been run on the whole
+system; per-phase instruction counts were measured on the earlier copy-based
+version and are not repeated here.
+
+Notes: the cycle counts exclude the correctness checks (serial-port output).
+`PQC_STANDALONE_OPS=0` (in `pqc_config.vh`) leaves out the stand-alone
+`VPQC_KECCAKPERM` / `VPQC_POLYMUL` instructions; the ML-KEM program does not use
+them. The full-chip run above used the default (`1`); with `0` the lane-level KAT
+sweep passes 100/100 but the full chip was not re-simulated.
+`apps/mlkem/tools/run_kat.sh` runs other vectors on the whole system; a full
+100-vector whole-system run has not been completed yet.
+
 ## Expected results
 
 | Suite | Tool | Result |
@@ -171,6 +221,7 @@ cd -
 | Lane op tests (5 ops) | Verilator, real `lane.sv` | PASS, bit-exact |
 | NIST KAT 100 — real lane (3-stage) | Verilator, real `lane.sv` | 100 / 100 PASS |
 | Ara `riscv-tests` regression | Verilator | 272 / 272 PASS |
+| NIST KAT vector 0 -- whole Ara system (CVA6 + Ara + PQC), real VPQC instructions | Verilator, `ara_tb` | PASS (other vectors not yet run) |
 
 ## Metrics
 

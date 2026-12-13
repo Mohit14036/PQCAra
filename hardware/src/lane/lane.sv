@@ -315,6 +315,7 @@ module lane import ara_pkg::*; import rvv_pkg::*; #(
   // Post-quantum-crypto VFU
   logic                                       pqc_result_req;
   vid_t                                       pqc_result_id;
+  logic                                       pqc_result_last;
   vaddr_t                                     pqc_result_addr;
   elen_t                                      pqc_result_wdata;
   strb_t                                      pqc_result_be;
@@ -374,6 +375,7 @@ module lane import ara_pkg::*; import rvv_pkg::*; #(
     // Post-quantum-crypto VFU
     .pqc_result_req_i         (pqc_result_req          ),
     .pqc_result_id_i          (pqc_result_id           ),
+    .pqc_result_last_i        (pqc_result_last         ),
     .pqc_result_addr_i        (pqc_result_addr         ),
     .pqc_result_wdata_i       (pqc_result_wdata        ),
     .pqc_result_be_i          (pqc_result_be           ),
@@ -568,6 +570,7 @@ module lane import ara_pkg::*; import rvv_pkg::*; #(
     // Post-quantum-crypto VFU
     .pqc_result_req_o     (pqc_result_req                         ),
     .pqc_result_id_o      (pqc_result_id                          ),
+    .pqc_result_last_o    (pqc_result_last                        ),
     .pqc_result_addr_o    (pqc_result_addr                        ),
     .pqc_result_wdata_o   (pqc_result_wdata                       ),
     .pqc_result_be_o      (pqc_result_be                          ),

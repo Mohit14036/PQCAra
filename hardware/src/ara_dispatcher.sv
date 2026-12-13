@@ -3361,6 +3361,44 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
             ara_req.eew_vs1 = ara_req.vtype.vsew; // This is the new vs1 EEW
           end
 
+          //////////////////////////////////////////////
+          //  Post-quantum-crypto (ML-KEM) instructions //
+          //////////////////////////////////////////////
+
+          // R-type word in the custom-1 opcode space:
+          //   [31:25] funct7 = operation index (0 = VPQC_MONTMUL ... 28 = VPQC_CMOV,
+          //                    the order of the VPQC_* entries in ara_op_e)
+          //   [24:20] vs2  first source   [19:15] vs1  second source (if the op uses one)
+          //   [14:12] funct3 = 0          [11:7]  vd   destination
+          // The element count comes from vl (set with vsetvli, SEW = 64): one
+          // element is one 64-bit word of the object being processed.
+          riscv::OpcodeCustom1: begin: vpqc
+            automatic rvv_instruction_t insn = rvv_instruction_t'(instr.instr);
+
+            // Responds in the same cycle as the other vector arithmetic instructions
+            acc_resp_o.resp_valid = 1'b1;
+
+            if (insn.varith_type.func3 != 3'b000 ||
+                {1'b0, insn.instr[31:25]} > 8'(VPQC_CMOV - VPQC_MONTMUL)) begin
+              illegal_insn = 1'b1;
+            end else begin
+              ara_req.op        = ara_op_e'(int'(VPQC_MONTMUL) + int'(insn.instr[31:25]));
+              ara_req.vs2       = insn.varith_type.rs2;
+              ara_req.use_vs2   = 1'b1;
+              ara_req.vs1       = insn.varith_type.rs1;
+              ara_req.use_vs1   = pqc_uses_vs1(ara_req.op);
+              ara_req.vd        = insn.varith_type.rd;
+              ara_req.use_vd    = 1'b1;
+              ara_req.vm        = 1'b1;
+              // All operands are 64-bit words
+              ara_req.eew_vs1   = EW64;
+              ara_req.eew_vs2   = EW64;
+              ara_req.eew_vd_op = EW64;
+              ara_req.vtype.vsew = EW64;
+              ara_req_valid     = 1'b1;
+            end
+          end: vpqc
+
           ////////////////////////////
           //  CSR Reads and Writes  //
           ////////////////////////////

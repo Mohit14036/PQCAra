@@ -38,7 +38,7 @@ module poly_tomont (
         IDLE: begin
           done <= 1'b0;
           if (start_i) begin
-            for (li = 0; li < 256; li = li + 1) mem[li] = coeffs_in[16*li +: 16];
+            for (li = 0; li < 256; li = li + 1) mem[li] <= coeffs_in[16*li +: 16];
             i_r <= 9'd0;
           end
         end

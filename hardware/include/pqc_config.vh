@@ -66,4 +66,13 @@
 `define PQC_COMPRESS 0
 `endif
 
+// Stand-alone instructions VPQC_KECCAKPERM and VPQC_POLYMUL.
+// 1: built (the lane-level op tests use them).
+// 0: not built; the instructions complete at once with a zero result. The
+//    ML-KEM program does not use them and each lane's unit shrinks by about
+//    a quarter, which is what lets the whole Ara fit one large FPGA.
+`ifndef PQC_STANDALONE_OPS
+`define PQC_STANDALONE_OPS 1
+`endif
+
 `endif
