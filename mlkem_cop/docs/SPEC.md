@@ -500,6 +500,7 @@ of context; flow: `synth/stage_sys.sh <dir>`, then `./go_sys.sh <part>
 |---|---|---:|---:|---:|---:|
 | Artix-7 200T (Nexys Video), 25 MHz | met, +0.020 ns | 78,455 (58.6 %) | 36,975 | 67 | 33 |
 | Artix-7 200T, 50 MHz target | 26.9 MHz | 79,634 | 37,017 | 67 | 33 |
+| UltraScale+ U250, 66.7 MHz | met, +0.817 ns (70.5 MHz) | 76,617 | 36,969 | 67 | 32 |
 | co-processor inside the system | | 21,417 | 6,473 | 40 | 9 |
 | co-processor alone, Artix-7 200T | 65.0 MHz | 23,069 | 7,343 | 40 | 9 |
 
