@@ -1,8 +1,9 @@
 # Out-of-context synthesis and place & route of CVA6 with the ML-KEM
 # co-processor (mlkem_sys_synth_top), configuration mlkem_cv64a6.
 # Usage: vivado -mode batch -source sys_synth.tcl -tclargs <part> <period_ns> <outdir>
-# Sources: tree/ (copied by pack_phase9.sh), list in sys_files.txt, include
-# directories in sys_inc.txt, both relative to tree/pqc_cva6/cva6.
+# Sources: tree/ (copied by stage_sys.sh). sys_files.txt lists them relative
+# to tree/, packages first (Vivado compiles in list order); sys_inc.txt lists
+# the include directories relative to tree/pqc_cva6/cva6.
 lassign $argv part period out
 set here [file normalize [file dirname [info script]]]
 set cva6 $here/tree/pqc_cva6/cva6

@@ -492,6 +492,23 @@ including the ML-KEM-768 KAT (100 / 100 vectors; vector 0 takes 5,227 /
 10,089 / 16,144). `kem_bench` passes for K = 2, 3, 4.
 The comparison report is `docs/Phase10_vs_VPQC.pdf`.
 
+Whole-system implementation (CVA6 + co-processor, `mlkem_sys_synth_top`, out
+of context; flow: `synth/stage_sys.sh <dir>`, then `./go_sys.sh <part>
+<period_ns> <name>` on the Vivado machine):
+
+| Run | Result | LUTs | FFs | DSPs | BRAM tiles |
+|---|---|---:|---:|---:|---:|
+| Artix-7 200T (Nexys Video), 25 MHz | met, +0.020 ns | 78,455 (58.6 %) | 36,975 | 67 | 33 |
+| Artix-7 200T, 50 MHz target | 26.9 MHz | 79,634 | 37,017 | 67 | 33 |
+| co-processor inside the system | | 21,417 | 6,473 | 40 | 9 |
+| co-processor alone, Artix-7 200T | 65.0 MHz | 23,069 | 7,343 | 40 | 9 |
+
+The system path is inside CVA6 (PMP address registers to the instruction-cache
+directory RAM, 52 levels). The co-processor's Artix-7 limit is the byte
+aligner of the Keccak write stream (15 levels, 7 carry chains). The Kintex-7
+325T (Genesys 2) has no Vivado licence on the lab server. Comparison with
+published designs: `docs/Phase10_Implementation_vs_Papers.pdf`.
+
 Unit testbenches (seconds instead of tens of minutes on the SoC):
 `hardware/tb/run_poly.sh` (poly unit + memory, 200 random cases against C)
 and `hardware/tb/run_keccak.sh` (Keccak unit with an AXI memory model that
