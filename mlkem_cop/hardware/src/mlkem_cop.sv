@@ -21,12 +21,16 @@
 //   again in CVA6 and could belong to a new instruction.
 //   PRDC only reads a slot, so it may execute before it is committed. It has
 //   to: its result is needed before it can retire.
-//   Executor   - runs one queued instruction at a time on the poly memory.
+//   Executor   - takes queued instructions in order and runs up to two at a
+//                time: one on the memory-side unit (LSU or Keccak) and one on
+//                the poly unit, when they use different slots.
 //   LSU        - PLOAD/PSTORE between memory (own AXI master) and the poly memory.
 //   Keccak     - KINIT/KABSORB/KSQUEEZE (sponge state kept between instructions)
 //                and GENA/NOISE (sampling straight into a slot).
-//   Poly unit  - NTT/INTT/BASEMUL/PADD/PSUB on the four raw ports of the banked
-//                poly memory (two words per step).
+//   Poly unit  - NTT/INTT/BASEMUL/PADD/PSUB: eight butterfly lanes on the four
+//                raw ports of the banked poly memory (two rows per step).
+//   Poly memory rows are vectors of eight coefficients; every unit reads and
+//   writes whole rows.
 //   The LSU and the Keccak unit share the AXI master; the one whose instruction
 //   is executing owns it (each finishes all its transactions before done).
 //
@@ -284,49 +288,84 @@ module mlkem_cop
   // =====================================================================
   // Executor
   // =====================================================================
-  typedef enum logic [3:0] {
+  // Instructions leave the queue in order and run on one of three engines:
+  //   memory-side unit  PLOAD, PSTORE (LSU) and KINIT ... NOISE (Keccak); the
+  //                     two share the AXI master, so one of them at a time
+  //   poly unit         NTT, INTT, BASEMUL, PADD, PSUB
+  //   simple ops        PZERO, PWRC, PRDC, run by the executor itself
+  // The memory-side unit and the poly unit work at the same time, e.g. GENA of
+  // the next matrix entry during BASEMUL of the current one. The head may start
+  // on a free unit when it does not touch a slot the other unit is writing, or
+  // write a slot the other unit uses (slot hazards; the units never share main
+  // memory traffic, since the poly unit has none). Simple ops wait until both
+  // units are idle. Results are therefore the same as with one instruction at a
+  // time. The poly unit owns the raw bank ports; the LSU, the samplers and the
+  // simple ops use the memory's side port, which takes any port the poly unit
+  // leaves idle.
+  function automatic logic is_mem_op(logic [6:0] op);
+    return op_e'(op) inside {PLOAD, PSTORE, KINIT, KABSORB, KSQUEEZE, GENA, NOISE};
+  endfunction
+
+  function automatic logic is_kec_op(logic [6:0] op);
+    return op_e'(op) inside {KINIT, KABSORB, KSQUEEZE, GENA, NOISE};
+  endfunction
+
+  function automatic logic is_poly_op(logic [6:0] op);
+    return op_e'(op) inside {NTT, INTT, BASEMUL, PADD, PSUB};
+  endfunction
+
+  // Slot hazard between a memory-side instruction and a poly instruction.
+  function automatic logic slot_clash(logic [6:0] mop, desc_t md, logic [6:0] pop_op, desc_t pd);
+    logic m_wr, m_rd, p_ab;
+    slot_t ms;
+    m_wr = op_e'(mop) inside {PLOAD, GENA, NOISE};   // writes slot dst
+    m_rd = op_e'(mop) == PSTORE;                     // reads slot sa
+    ms   = m_rd ? md.sa : md.dst;
+    p_ab = op_e'(pop_op) inside {BASEMUL, PADD, PSUB};  // also reads sa and sb
+    return (m_wr && (ms == pd.dst || (p_ab && (ms == pd.sa || ms == pd.sb)))) ||
+           (m_rd && ms == pd.dst);
+  endfunction
+
+  typedef enum logic [1:0] {
     S_IDLE,
-    S_READ,   // issue memory reads for word w
-    S_WRITE,  // combine read data and write back word w
-    S_ZERO,
-    S_LSU_GO,   // start the LSU with the latched operands
-    S_LSU_WAIT, // LSU owns poly memory port A until it reports done
-    S_KEC_GO,   // start the Keccak unit
-    S_KEC_WAIT,
-    S_POLY_GO,  // start the poly unit
-    S_POLY_WAIT // poly unit owns all memory bank ports until done
+    S_ZERO,   // PZERO: write zero rows
+    S_READ,   // PWRC/PRDC: read the row holding coefficient n0
+    S_WRITE   // PWRC: write the row back with the new coefficient; PRDC: answer
   } state_e;
 
   state_e state_q, state_d;
-  logic [6:0] op_q, op_d;
-  desc_t desc_q, desc_d;
-  logic [XLEN-1:0] arg_q, arg_d;
-  logic [WordIdxW-1:0] w_q, w_d;
+  logic [6:0] s_op_q, s_op_d;
+  desc_t s_desc_q, s_desc_d;
+  logic [XLEN-1:0] s_arg_q, s_arg_d;
+  row_t w_q, w_d;
   coef_t rdc_d;
-  logic done;
+  logic s_done;
 
-  // Poly memory ports: logical A/B, and the raw bank ports of the poly unit
+  // Memory-side unit and poly unit: busy flag, start pulse pending, operands.
+  logic m_busy_q, m_busy_d, m_go_q, m_go_d;
+  logic [6:0] m_op_q, m_op_d;
+  desc_t m_desc_q, m_desc_d;
+  logic [XLEN-1:0] m_arg_q, m_arg_d;
+  logic p_busy_q, p_busy_d, p_go_q, p_go_d;
+  logic [6:0] p_op_q, p_op_d;
+  desc_t p_desc_q, p_desc_d;
+
+  // Poly memory: side port and the raw bank ports of the poly unit
   logic       poly_en[2][2], poly_we[2][2];
   bank_addr_t poly_addr[2][2];
   mem_data_t  poly_wdata[2][2], poly_rdata[2][2];
-  logic a_en, a_we, b_en, b_we;
-  mem_addr_t a_addr, b_addr;
-  mem_data_t a_wdata, b_wdata, a_rdata, b_rdata;
+  logic s_en, s_we, s_gnt;
+  mem_addr_t s_addr;
+  mem_data_t s_wdata, s_rdata;
 
   mlkem_cop_polymem i_polymem (
-      .clk_i    (clk_i),
-      .a_en_i   (a_en),
-      .a_we_i   (a_we),
-      .a_addr_i (a_addr),
-      .a_wdata_i(a_wdata),
-      .a_rdata_o(a_rdata),
-      .b_en_i   (b_en),
-      .b_we_i   (b_we),
-      .b_addr_i (b_addr),
-      .b_wdata_i(b_wdata),
-      .b_rdata_o(b_rdata),
-      // The poly unit owns all four bank ports while it runs.
-      .raw_sel_i  (state_q == S_POLY_WAIT),
+      .clk_i      (clk_i),
+      .s_en_i     (s_en),
+      .s_we_i     (s_we),
+      .s_addr_i   (s_addr),
+      .s_wdata_i  (s_wdata),
+      .s_gnt_o    (s_gnt),
+      .s_rdata_o  (s_rdata),
       .raw_en_i   (poly_en),
       .raw_we_i   (poly_we),
       .raw_addr_i (poly_addr),
@@ -351,11 +390,11 @@ module mlkem_cop
       .clk_i      (clk_i),
       .rst_ni     (rst_ni),
       .start_i    (lsu_start),
-      .store_i    (op_e'(op_q) == PSTORE),
-      .addr_i     (64'(arg_q)),
-      .slot_i     ((op_e'(op_q) == PSTORE) ? desc_q.sa : desc_q.dst),
-      .d_i        (desc_q.d),
-      .cmp_i      (desc_q.cmp),
+      .store_i    (op_e'(m_op_q) == PSTORE),
+      .addr_i     (64'(m_arg_q)),
+      .slot_i     ((op_e'(m_op_q) == PSTORE) ? m_desc_q.sa : m_desc_q.dst),
+      .d_i        (m_desc_q.d),
+      .cmp_i      (m_desc_q.cmp),
       .busy_o     (lsu_busy),
       .done_o     (lsu_done),
       .err_o      (lsu_err),
@@ -364,54 +403,56 @@ module mlkem_cop
       .mem_we_o   (lsu_mem_we),
       .mem_addr_o (lsu_mem_addr),
       .mem_wdata_o(lsu_mem_wdata),
-      .mem_rdata_i(a_rdata),
+      .mem_rdata_i(s_rdata),
+      .mem_gnt_i  (s_gnt),
       .axi_req_o  (lsu_axi_req),
       .axi_resp_i (lsu_axi_resp)
   );
 
   // Keccak unit
   logic kec_start, kec_done;
-  logic kec_mem_en[2], kec_mem_we[2];    // [0] -> port A, [1] -> port B
-  mem_addr_t kec_mem_addr[2];
-  mem_data_t kec_mem_wdata[2];
+  logic kec_mem_en, kec_mem_we;
+  mem_addr_t kec_mem_addr;
+  mem_data_t kec_mem_wdata;
 
   mlkem_cop_keccak #(
       .axi_req_t (axi_req_t),
       .axi_resp_t(axi_resp_t)
   ) i_keccak (
-      .clk_i     (clk_i),
-      .rst_ni    (rst_ni),
-      .start_i   (kec_start),
-      .op_i      (3'(op_q - KINIT)),  // KINIT, KABSORB, KSQUEEZE, GENA, NOISE -> 0..4
-      .mode_i    (desc_q.n1[1:0]),
-      .addr_i    (64'(arg_q)),
-      .len_i     (desc_q.len),
-      .slot_i    (desc_q.dst),
-      .imm0_i    (desc_q.n0),
-      .imm1_i    (desc_q.n1),
-      .done_o    (kec_done),
-      .err_o     (kec_err),
+      .clk_i      (clk_i),
+      .rst_ni     (rst_ni),
+      .start_i    (kec_start),
+      .op_i       (3'(m_op_q - KINIT)),  // KINIT, KABSORB, KSQUEEZE, GENA, NOISE -> 0..4
+      .mode_i     (m_desc_q.n1[1:0]),
+      .addr_i     (64'(m_arg_q)),
+      .len_i      (m_desc_q.len),
+      .slot_i     (m_desc_q.dst),
+      .imm0_i     (m_desc_q.n0),
+      .imm1_i     (m_desc_q.n1),
+      .done_o     (kec_done),
+      .err_o      (kec_err),
       .mem_en_o   (kec_mem_en),
       .mem_we_o   (kec_mem_we),
       .mem_addr_o (kec_mem_addr),
       .mem_wdata_o(kec_mem_wdata),
-      .axi_req_o (kec_axi_req),
-      .axi_resp_i(kec_axi_resp)
+      .mem_gnt_i  (s_gnt),
+      .axi_req_o  (kec_axi_req),
+      .axi_resp_i (kec_axi_resp)
   );
 
-  // Poly unit (NTT / INTT / BASEMUL)
+  // Poly unit (NTT / INTT / BASEMUL / PADD / PSUB)
   logic poly_start, poly_done;
 
   mlkem_cop_poly i_poly (
-      .clk_i    (clk_i),
-      .rst_ni   (rst_ni),
-      .start_i  (poly_start),
-      .op_i     (3'(op_q - NTT)),  // NTT, INTT, BASEMUL, PADD, PSUB -> 0..4
-      .dst_i    (desc_q.dst),
-      .sa_i     (desc_q.sa),
-      .sb_i     (desc_q.sb),
-      .acc_i    (desc_q.acc),
-      .done_o   (poly_done),
+      .clk_i      (clk_i),
+      .rst_ni     (rst_ni),
+      .start_i    (poly_start),
+      .op_i       (3'(p_op_q - NTT)),  // NTT, INTT, BASEMUL, PADD, PSUB -> 0..4
+      .dst_i      (p_desc_q.dst),
+      .sa_i       (p_desc_q.sa),
+      .sb_i       (p_desc_q.sb),
+      .acc_i      (p_desc_q.acc),
+      .done_o     (poly_done),
       .mem_en_o   (poly_en),
       .mem_we_o   (poly_we),
       .mem_addr_o (poly_addr),
@@ -419,9 +460,13 @@ module mlkem_cop
       .mem_rdata_i(poly_rdata)
   );
 
-  // AXI master: owned by the unit whose instruction is executing.
+  assign lsu_start  = m_go_q && !is_kec_op(m_op_q);
+  assign kec_start  = m_go_q && is_kec_op(m_op_q);
+  assign poly_start = p_go_q;
+
+  // AXI master: owned by the memory-side unit that is running.
   logic kec_owns_axi;
-  assign kec_owns_axi = (state_q == S_KEC_GO) || (state_q == S_KEC_WAIT);
+  assign kec_owns_axi = m_busy_q && is_kec_op(m_op_q);
   always_comb begin
     axi_req_o    = kec_owns_axi ? kec_axi_req : lsu_axi_req;
     lsu_axi_resp = kec_owns_axi ? '0 : axi_resp_i;
@@ -429,142 +474,112 @@ module mlkem_cop
   end
 
   entry_t head;
-  assign head      = q_q[rptr_q];
-  assign exec_idle = (state_q == S_IDLE);
+  logic head_ready, head_clash;
+  assign head       = q_q[rptr_q];
+  assign head_ready = (cnt_q != '0) && (head.committed || head.killed);
+  assign head_clash = is_mem_op(head.op) ? (p_busy_q && slot_clash(head.op, head.desc, p_op_q, p_desc_q))
+                                         : (m_busy_q && slot_clash(m_op_q, m_desc_q, head.op, head.desc));
+  assign exec_idle  = (state_q == S_IDLE) && !m_busy_q && !p_busy_q;
 
-  // Word holding coefficient n0 of a slot, and which half of it.
-  logic [WordIdxW-1:0] coef_word;
-  logic coef_hi;
-  assign coef_word = desc_q.n0[7:1];
-  assign coef_hi   = desc_q.n0[0];
+  // Row holding coefficient n0 of a slot, and its lane in the row.
+  row_t coef_row;
+  logic [2:0] coef_lane;
+  assign coef_row  = s_desc_q.n0[7:3];
+  assign coef_lane = s_desc_q.n0[2:0];
 
   always_comb begin
-    state_d = state_q;
-    op_d    = op_q;
-    desc_d  = desc_q;
-    arg_d   = arg_q;
-    w_d     = w_q;
-    rdc_d   = rdc_q;
-    pop     = 1'b0;
-    done    = 1'b0;
-    lsu_start = 1'b0;
-    kec_start = 1'b0;
-    poly_start = 1'b0;
+    state_d   = state_q;
+    s_op_d    = s_op_q;
+    s_desc_d  = s_desc_q;
+    s_arg_d   = s_arg_q;
+    w_d       = w_q;
+    rdc_d     = rdc_q;
+    s_done    = 1'b0;
+    m_busy_d  = m_busy_q && !(lsu_done || kec_done);
+    m_go_d    = 1'b0;
+    m_op_d    = m_op_q;
+    m_desc_d  = m_desc_q;
+    m_arg_d   = m_arg_q;
+    p_busy_d  = p_busy_q && !poly_done;
+    p_go_d    = 1'b0;
+    p_op_d    = p_op_q;
+    p_desc_d  = p_desc_q;
+    pop       = 1'b0;
 
-    a_en = 1'b0; a_we = 1'b0; a_addr = '0; a_wdata = '0;
-    b_en = 1'b0; b_we = 1'b0; b_addr = '0; b_wdata = '0;
-
-    unique case (state_q)
-      S_IDLE: begin
-        // Take the head entry once CVA6 has decided its fate.
-        if (cnt_q != '0 && (head.committed || head.killed)) begin
-          pop = 1'b1;
-          if (!head.killed) begin
-            op_d   = head.op;
-            desc_d = head.desc;
-            arg_d  = head.rs1;
-            w_d    = '0;
-            unique case (op_e'(head.op))
-              PZERO:         state_d = S_ZERO;
-              PLOAD, PSTORE: state_d = S_LSU_GO;
-              KINIT, KABSORB, KSQUEEZE, GENA, NOISE: state_d = S_KEC_GO;
-              NTT, INTT, BASEMUL, PADD, PSUB: state_d = S_POLY_GO;
-              default:       state_d = S_READ;
-            endcase
+    // ---- dispatch the head entry once CVA6 has decided its fate
+    if (head_ready) begin
+      if (head.killed) begin
+        pop = 1'b1;
+      end else if (state_q == S_IDLE) begin
+        if (is_mem_op(head.op)) begin
+          if (!m_busy_q && !head_clash) begin
+            pop      = 1'b1;
+            m_busy_d = 1'b1;
+            m_go_d   = 1'b1;
+            m_op_d   = head.op;
+            m_desc_d = head.desc;
+            m_arg_d  = head.rs1;
           end
+        end else if (is_poly_op(head.op)) begin
+          if (!p_busy_q && !head_clash) begin
+            pop      = 1'b1;
+            p_busy_d = 1'b1;
+            p_go_d   = 1'b1;
+            p_op_d   = head.op;
+            p_desc_d = head.desc;
+          end
+        end else if (!m_busy_q && !p_busy_q) begin
+          pop      = 1'b1;
+          s_op_d   = head.op;
+          s_desc_d = head.desc;
+          s_arg_d  = head.rs1;
+          w_d      = '0;
+          state_d  = (op_e'(head.op) == PZERO) ? S_ZERO : S_READ;
         end
       end
+    end
 
+    // ---- side port of the poly memory: simple op, else the memory-side unit
+    s_en = 1'b0; s_we = 1'b0; s_addr = '0; s_wdata = '0;
+    if (m_busy_q) begin
+      s_en    = is_kec_op(m_op_q) ? kec_mem_en    : lsu_mem_en;
+      s_we    = is_kec_op(m_op_q) ? kec_mem_we    : lsu_mem_we;
+      s_addr  = is_kec_op(m_op_q) ? kec_mem_addr  : lsu_mem_addr;
+      s_wdata = is_kec_op(m_op_q) ? kec_mem_wdata : lsu_mem_wdata;
+    end
+
+    // ---- simple ops (both units are idle, so the side port is always granted)
+    unique case (state_q)
       S_ZERO: begin
-        a_en = 1'b1; a_we = 1'b1;
-        a_addr = {desc_q.dst, w_q};
+        s_en = 1'b1; s_we = 1'b1;
+        s_addr = {s_desc_q.dst, w_q};
         w_d = w_q + 1'b1;
         if (&w_q) begin
           state_d = S_IDLE;
-          done    = 1'b1;
+          s_done  = 1'b1;
         end
       end
 
       S_READ: begin
-        unique case (op_e'(op_q))
-          PWRC: begin
-            a_en = 1'b1; a_addr = {desc_q.dst, coef_word};
-          end
-          default: begin  // PRDC
-            a_en = 1'b1; a_addr = {desc_q.sa, coef_word};
-          end
-        endcase
+        s_en    = 1'b1;
+        s_addr  = {(op_e'(s_op_q) == PWRC) ? s_desc_q.dst : s_desc_q.sa, coef_row};
         state_d = S_WRITE;
       end
 
       S_WRITE: begin
-        unique case (op_e'(op_q))
-          PWRC: begin
-            a_en = 1'b1; a_we = 1'b1;
-            a_addr = {desc_q.dst, coef_word};
-            a_wdata = coef_hi ? {coef_t'(arg_q), a_rdata[11:0]} : {a_rdata[23:12], coef_t'(arg_q)};
-            state_d = S_IDLE;
-            done    = 1'b1;
-          end
-          default: begin  // PRDC
-            rdc_d   = coef_hi ? a_rdata[23:12] : a_rdata[11:0];
-            state_d = S_IDLE;
-            done    = 1'b1;
-          end
-        endcase
-      end
-
-      S_LSU_GO: begin
-        lsu_start = 1'b1;
-        state_d   = S_LSU_WAIT;
-      end
-
-      S_LSU_WAIT: begin
-        a_en    = lsu_mem_en;
-        a_we    = lsu_mem_we;
-        a_addr  = lsu_mem_addr;
-        a_wdata = lsu_mem_wdata;
-        if (lsu_done) begin
-          state_d = S_IDLE;
-          done    = 1'b1;
+        if (op_e'(s_op_q) == PWRC) begin
+          s_en = 1'b1; s_we = 1'b1;
+          s_addr  = {s_desc_q.dst, coef_row};
+          s_wdata = s_rdata;
+          s_wdata[12*coef_lane+:12] = coef_t'(s_arg_q);
+        end else begin  // PRDC
+          rdc_d = s_rdata[12*coef_lane+:12];
         end
+        state_d = S_IDLE;
+        s_done  = 1'b1;
       end
 
-      S_KEC_GO: begin
-        kec_start = 1'b1;
-        state_d   = S_KEC_WAIT;
-      end
-
-      S_KEC_WAIT: begin
-        // GENA / NOISE write their polynomial through ports A and B.
-        a_en    = kec_mem_en[0];
-        a_we    = kec_mem_we[0];
-        a_addr  = kec_mem_addr[0];
-        a_wdata = kec_mem_wdata[0];
-        b_en    = kec_mem_en[1];
-        b_we    = kec_mem_we[1];
-        b_addr  = kec_mem_addr[1];
-        b_wdata = kec_mem_wdata[1];
-        if (kec_done) begin
-          state_d = S_IDLE;
-          done    = 1'b1;
-        end
-      end
-
-      S_POLY_GO: begin
-        poly_start = 1'b1;
-        state_d    = S_POLY_WAIT;
-      end
-
-      S_POLY_WAIT: begin
-        // The memory takes the poly unit's raw bank ports in this state.
-        if (poly_done) begin
-          state_d = S_IDLE;
-          done    = 1'b1;
-        end
-      end
-
-      default: state_d = S_IDLE;
+      default: ;
     endcase
   end
 
@@ -585,11 +600,20 @@ module mlkem_cop
       sync_hartid_q <= '0;
       sync_rd_q     <= '0;
       state_q       <= S_IDLE;
-      op_q          <= '0;
-      desc_q        <= '0;
-      arg_q         <= '0;
+      s_op_q        <= '0;
+      s_desc_q      <= '0;
+      s_arg_q       <= '0;
       w_q           <= '0;
       rdc_q         <= '0;
+      m_busy_q      <= 1'b0;
+      m_go_q        <= 1'b0;
+      m_op_q        <= '0;
+      m_desc_q      <= '0;
+      m_arg_q       <= '0;
+      p_busy_q      <= 1'b0;
+      p_go_q        <= 1'b0;
+      p_op_q        <= '0;
+      p_desc_q      <= '0;
       busy_cyc_q    <= '0;
       exec_cnt_q    <= '0;
       kill_cnt_q    <= '0;
@@ -606,13 +630,22 @@ module mlkem_cop
       sync_hartid_q <= sync_hartid_d;
       sync_rd_q     <= sync_rd_d;
       state_q       <= state_d;
-      op_q          <= op_d;
-      desc_q        <= desc_d;
-      arg_q         <= arg_d;
+      s_op_q        <= s_op_d;
+      s_desc_q      <= s_desc_d;
+      s_arg_q       <= s_arg_d;
       w_q           <= w_d;
       rdc_q         <= rdc_d;
+      m_busy_q      <= m_busy_d;
+      m_go_q        <= m_go_d;
+      m_op_q        <= m_op_d;
+      m_desc_q      <= m_desc_d;
+      m_arg_q       <= m_arg_d;
+      p_busy_q      <= p_busy_d;
+      p_go_q        <= p_go_d;
+      p_op_q        <= p_op_d;
+      p_desc_q      <= p_desc_d;
       if (!exec_idle) busy_cyc_q <= busy_cyc_q + 1'b1;
-      if (done) exec_cnt_q <= exec_cnt_q + 1'b1;
+      exec_cnt_q <= exec_cnt_q + XLEN'(s_done) + XLEN'(lsu_done || kec_done) + XLEN'(poly_done);
       if (pop && head.killed) kill_cnt_q <= kill_cnt_q + 1'b1;
     end
   end

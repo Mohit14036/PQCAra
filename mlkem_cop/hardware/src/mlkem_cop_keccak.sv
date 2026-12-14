@@ -20,9 +20,8 @@
 //   GENA  takes 6 bytes per cycle: two groups of 3 bytes, each giving
 //         d1 = b0 + 256*(b1 mod 16) and d2 = b1/16 + 16*b2. Values below q are
 //         kept in order (at most 256 in total, as sample_ntt() stops) and
-//         written two coefficients per poly memory word, up to two words per
-//         cycle (memory ports A and B).
-//   NOISE takes 8*eta bits per cycle and writes two words, four CBD
+//         written as whole rows of eight coefficients (memory port A).
+//   NOISE takes 16*eta bits per cycle and writes one row: eight CBD
 //         coefficients (x - y mod q, x and y the bit counts of eta-bit groups).
 //
 // done_o pulses one cycle after the instruction has finished, which for
@@ -46,11 +45,13 @@ module mlkem_cop_keccak
     input  logic [7:0]  imm1_i,   // GENA i, NOISE eta
     output logic        done_o,
     output logic        err_o,
-    // poly memory write ports (GENA / NOISE): [0] = port A, word w; [1] = port B, word w+1
-    output logic        mem_en_o   [2],
-    output logic        mem_we_o   [2],
-    output mem_addr_t   mem_addr_o [2],
-    output mem_data_t   mem_wdata_o[2],
+    // poly memory side port (GENA / NOISE write row w). A row is written only in
+    // a cycle with mem_gnt_i; otherwise the sampler holds it and waits.
+    output logic        mem_en_o,
+    output logic        mem_we_o,
+    output mem_addr_t   mem_addr_o,
+    output mem_data_t   mem_wdata_o,
+    input  logic        mem_gnt_i,
     // AXI master
     output axi_req_t    axi_req_o,
     input  axi_resp_t   axi_resp_i
@@ -81,7 +82,9 @@ module mlkem_cop_keccak
   logic [3:0] core_in_max, core_in_n, core_out_n, core_take;
   logic [63:0] core_in_data, core_out_data;
 
-  mlkem_cop_keccak_core i_core (
+  mlkem_cop_keccak_core #(
+      .RoundsPerCycle(KecRoundsPerCycle)
+  ) i_core (
       .clk_i     (clk_i),
       .rst_ni    (rst_ni),
       .init_i    (core_init),
@@ -155,17 +158,17 @@ module mlkem_cop_keccak
   // ------------------------------------------------------------ sampler state
   logic [127:0] sb_q, sb_d;          // squeezed bits, oldest at bit 0
   logic [7:0] sc_q, sc_d;            // valid bits in sb_q
-  coef_t [7:0] cb_q, cb_d;           // GENA: accepted coefficients not yet written
+  coef_t [11:0] cb_q, cb_d;          // GENA: accepted coefficients not yet written
   logic [3:0] cc_q, cc_d;            // entries in cb_q
   logic [8:0] n_q, n_d;              // GENA: coefficients accepted so far
-  logic [7:0] w_q, w_d;              // poly memory words written
+  logic [5:0] w_q, w_d;              // poly memory rows written
 
   logic [3:0] pull_n;                // bytes moved from the sponge into sb this cycle
   logic [6:0] con_n;                 // bits removed from sb this cycle
   logic [7:0] kept;
-  logic [5:0] eta8;                  // 8*eta: NOISE bits per two words
+  logic [6:0] eta16;                 // 16*eta: NOISE bits per row
 
-  assign eta8 = {imm1_q[2:0], 3'b000};
+  assign eta16 = {imm1_q[2:0], 4'b0000};
 
   // Centred binomial value of one coefficient from 2*eta bits (eta = 2 or 3).
   function automatic coef_t cbd(logic [5:0] bits, logic [7:0] eta);
@@ -186,8 +189,7 @@ module mlkem_cop_keccak
     logic [3:0] acc;
     logic [3:0] take_n, k;
     logic [8:0] room;
-    logic [1:0] wr_n;
-    logic [5:0] bits0, bits1, bits2, bits3;
+    logic [5:0] bits;
 
     ph_d  = ph_q;
     rem_d = rem_q;
@@ -203,12 +205,10 @@ module mlkem_cop_keccak
     rd_take       = '0;
     wr_put        = '0;
 
-    for (int i = 0; i < 2; i++) begin
-      mem_en_o[i]    = 1'b0;
-      mem_we_o[i]    = 1'b0;
-      mem_addr_o[i]  = {slot_q, WordIdxW'(w_q + 8'(i))};
-      mem_wdata_o[i] = '0;
-    end
+    mem_en_o    = 1'b0;
+    mem_we_o    = 1'b0;
+    mem_addr_o  = {slot_q, row_t'(w_q)};
+    mem_wdata_o = '0;
 
     sb_d  = sb_q;
     sc_d  = sc_q;
@@ -218,8 +218,7 @@ module mlkem_cop_keccak
     w_d   = w_q;
     pull_n = '0;
     con_n  = '0;
-    cand = '0; acc = '0; take_n = '0; k = '0; room = '0; wr_n = '0;
-    bits0 = '0; bits1 = '0; bits2 = '0; bits3 = '0;
+    cand = '0; acc = '0; take_n = '0; k = '0; room = '0; bits = '0;
     kept = sc_q;
 
     unique case (ph_q)
@@ -279,20 +278,18 @@ module mlkem_cop_keccak
 
       P_SAMPLE: begin
         if (op_q == OpGenA) begin
-          // Write up to two words of accepted coefficients (cb[0] is the oldest).
-          wr_n = (cc_q >= 4'd4) ? 2'd2 : (cc_q >= 4'd2) ? 2'd1 : 2'd0;
-          for (int i = 0; i < 2; i++) begin
-            if (2'(i) < wr_n) begin
-              mem_en_o[i]    = 1'b1;
-              mem_we_o[i]    = 1'b1;
-              mem_wdata_o[i] = {cb_q[2*i+1], cb_q[2*i]};
-            end
+          // Write a row once eight accepted coefficients are buffered (cb[0] is
+          // the oldest). 256 is a multiple of 8, so no partial row remains.
+          if (cc_q >= 4'd8 && mem_gnt_i) begin
+            mem_en_o    = 1'b1;
+            mem_we_o    = 1'b1;
+            mem_wdata_o = mem_data_t'(cb_q);
+            cb_d = cb_q >> MemDataW;
+            cc_d = cc_q - 4'd8;
+            w_d  = w_q + 1'b1;
           end
-          cb_d = cb_q >> (24 * wr_n);
-          cc_d = cc_q - {wr_n, 1'b0};
-          w_d  = w_q + 8'(wr_n);
           // Examine 6 more bytes if the buffer has room for four more values.
-          if (cc_d <= 4'd4 && sc_q >= 8'd48 && n_q < 9'd256) begin
+          if (cc_d <= 4'd8 && sc_q >= 8'd48 && n_q < 9'd256) begin
             // bytes b0..b5 -> d1 = {b1[3:0], b0}, d2 = {b2, b1[7:4]}, same for b3..b5
             cand[0] = {sb_q[11:8],  sb_q[7:0]};
             cand[1] = {sb_q[23:16], sb_q[15:12]};
@@ -303,7 +300,7 @@ module mlkem_cop_keccak
             for (int i = 0; i < 4; i++) begin
               acc[i] = (cand[i] < 12'(Q)) && (9'(take_n) < room);
               if (acc[i]) begin
-                cb_d[k[2:0]] = cand[i];
+                cb_d[k] = cand[i];
                 k      = k + 4'd1;
                 take_n = take_n + 4'd1;
               end
@@ -313,27 +310,20 @@ module mlkem_cop_keccak
             con_n = 7'd48;
           end
         end else begin
-          // NOISE: four coefficients (two words) from 8*eta bits.
-          if (sc_q >= 8'(eta8) && w_q < 8'd128) begin
-            if (imm1_q == 8'd3) begin
-              bits0 = sb_q[5:0];   bits1 = sb_q[11:6];
-              bits2 = sb_q[17:12]; bits3 = sb_q[23:18];
-            end else begin
-              bits0 = {2'b00, sb_q[3:0]};   bits1 = {2'b00, sb_q[7:4]};
-              bits2 = {2'b00, sb_q[11:8]};  bits3 = {2'b00, sb_q[15:12]};
+          // NOISE: one row, eight coefficients from 16*eta bits.
+          if (sc_q >= 8'(eta16) && w_q < 6'd32 && mem_gnt_i) begin
+            for (int i = 0; i < Lanes; i++) begin
+              bits = (imm1_q == 8'd3) ? sb_q[6*i+:6] : {2'b00, sb_q[4*i+:4]};
+              mem_wdata_o[12*i+:12] = cbd(bits, imm1_q);
             end
-            for (int i = 0; i < 2; i++) begin
-              mem_en_o[i] = 1'b1;
-              mem_we_o[i] = 1'b1;
-            end
-            mem_wdata_o[0] = {cbd(bits1, imm1_q), cbd(bits0, imm1_q)};
-            mem_wdata_o[1] = {cbd(bits3, imm1_q), cbd(bits2, imm1_q)};
-            w_d   = w_q + 8'd2;
-            con_n = 7'(eta8);
+            mem_en_o = 1'b1;
+            mem_we_o = 1'b1;
+            w_d   = w_q + 1'b1;
+            con_n = eta16;
           end
         end
         // Keep squeezing into the bit buffer while it has room for 8 bytes.
-        core_out_req = (w_q < 8'd128);
+        core_out_req = (w_q < 6'd32);
         if (sc_q <= 8'd64) begin
           pull_n    = core_out_n;
           core_take = core_out_n;
@@ -342,7 +332,7 @@ module mlkem_cop_keccak
         sb_d = (sb_q >> con_n) | (128'(core_out_data) << kept);
         sc_d = kept + {1'b0, pull_n, 3'b000};
         if (pull_n == '0) sb_d = sb_q >> con_n;
-        if (w_q == 8'd128) begin
+        if (w_q == 6'd32) begin
           ph_d   = P_IDLE;
           done_o = 1'b1;
         end

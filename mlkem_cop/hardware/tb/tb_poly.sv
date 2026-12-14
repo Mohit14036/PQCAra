@@ -36,9 +36,7 @@ module tb_poly
 
   mlkem_cop_polymem i_mem (
       .clk_i,
-      .a_en_i(h_en_i && !busy_q), .a_we_i(h_we_i), .a_addr_i(h_addr_i), .a_wdata_i(h_wdata_i),
-      .a_rdata_o(h_rdata_o),
-      .b_en_i(1'b0), .b_we_i(1'b0), .b_addr_i('0), .b_wdata_i('0), .b_rdata_o(),
-      .raw_sel_i(busy_q || start_i),
+      .s_en_i(h_en_i && !busy_q), .s_we_i(h_we_i), .s_addr_i(h_addr_i), .s_wdata_i(h_wdata_i),
+      .s_gnt_o(), .s_rdata_o(h_rdata_o),
       .raw_en_i(en), .raw_we_i(we), .raw_addr_i(addr), .raw_wdata_i(wdata), .raw_rdata_o(rdata));
 endmodule

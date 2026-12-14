@@ -17,10 +17,11 @@ module tb_keccak
     input  logic [7:0]  imm1_i,
     output logic        done_o,
     output logic        err_o,
-    output logic        mem_en_o   [2],
-    output logic        mem_we_o   [2],
-    output mem_addr_t   mem_addr_o [2],
-    output mem_data_t   mem_wdata_o[2]
+    output logic        mem_en_o,
+    output logic        mem_we_o,
+    output mem_addr_t   mem_addr_o,
+    output mem_data_t   mem_wdata_o,
+    input  logic        mem_gnt_i
 );
   `AXI_TYPEDEF_ALL(tb, logic [63:0], logic [3:0], logic [63:0], logic [7:0], logic [0:0])
 
@@ -29,7 +30,7 @@ module tb_keccak
 
   mlkem_cop_keccak #(.axi_req_t(tb_req_t), .axi_resp_t(tb_resp_t)) i_dut (
       .clk_i, .rst_ni, .start_i, .op_i, .mode_i, .addr_i, .len_i, .slot_i, .imm0_i, .imm1_i,
-      .done_o, .err_o, .mem_en_o, .mem_we_o, .mem_addr_o, .mem_wdata_o,
+      .done_o, .err_o, .mem_en_o, .mem_we_o, .mem_addr_o, .mem_wdata_o, .mem_gnt_i,
       .axi_req_o(axi_req), .axi_resp_i(axi_resp));
 
   tb_axi_mem #(.axi_req_t(tb_req_t), .axi_resp_t(tb_resp_t)) i_mem (

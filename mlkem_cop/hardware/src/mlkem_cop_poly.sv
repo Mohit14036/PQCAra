@@ -1,4 +1,5 @@
-// Polynomial unit of the ML-KEM co-processor: NTT, INTT, BASEMUL, PADD, PSUB.
+// Polynomial unit of the ML-KEM co-processor: a vector unit of eight
+// butterfly lanes for NTT, INTT, BASEMUL, PADD and PSUB.
 //
 //   NTT     dst        in place, FIPS 203 Algorithm 9  (ntt() in mlkem.c)
 //   INTT    dst        in place, FIPS 203 Algorithm 10 including the final
@@ -11,34 +12,40 @@
 //
 // Every result equals the C code bit for bit, including NTT inputs up to 4095.
 //
-// The unit drives the four raw ports of the banked poly memory (two even-word
-// and two odd-word ports). A memory word holds coefficients {2i+1, 2i}.
+// Lanes. Each of the eight lanes has one pipelined modular multiplier
+// (mlkem_cop_mulmod) plus adders, and computes one butterfly per cycle:
+//   NTT  (Cooley-Tukey):   a' = a + z*b,  b' = a - z*b
+//   INTT (Gentleman-Sande): a' = a + b,    b' = z*(b - a)
+// A step reads two rows X and Y (16 coefficients) through a gather network
+// that forms the eight (a, b) pairs, and writes them back through the inverse
+// network. Memory row r holds coefficients 8r..8r+7.
 //
-// Schedule. Every operation starts one step in each even cycle (ph_q = 0), in
-// which it reads four words. Odd cycles are for writing results of earlier
-// steps, so the pipeline latency from read to write is odd: 9 cycles, or 17 for
-// BASEMUL, which passes the multipliers twice. In the comments and signal names
-// below, a number n means "valid n cycles after the read of its step".
+// NTT/INTT layers. Layer m (m = 0..6) has len = 128 >> m and 16 steps.
+//   len >= 8 (m <= 4): X and Y = X + len/8 are different rows; lane i takes
+//                      a = X[i], b = Y[i]; all lanes share one zeta.
+//   len  = 4 (m = 5):  X = 2s, Y = 2s+1; each row is one block, lanes 0-3 take
+//                      the pairs (q, q+4) of X, lanes 4-7 those of Y.
+//   len  = 2 (m = 6):  as m = 5 with pairs (0,2), (1,3), (4,6), (5,7).
+// X and Y always differ in exactly one bit of the row index, so they lie in
+// different memory banks: a step reads port a of both banks and writes port b
+// of both banks, one step per cycle. A step whose rows still have a write
+// pending waits (row scoreboard); this costs a few cycles between some layers.
+// INTT folds the multiplication by 3303 into its last layer (m = 0):
+// a' = 3303*(a + b), b' = (Z[1]*3303)*(b - a). That layer needs two products
+// per butterfly, so each of its steps takes two cycles (h = 0: b', h = 1: a').
 //
-// NTT/INTT. Layer m (m = 0..6) has len = 128 >> m and its butterfly pairs
-// (j, j+len), (j+1, j+1+len) live in words wa and wb = wa + 64 >> m. One step
-// handles the word pairs p0 = 2s and p1 = 2s+1 (4 butterflies); a layer has 32
-// steps.
-//   m <= 5: pair p0 is (even wa, even wb) and p1 the next odd words, same zeta:
-//           bank 0 a/b = p0, bank 1 a/b = p1.
-//   m  = 6: wb = wa + 1, so p0 = words (4s, 4s+1), p1 = (4s+2, 4s+3), two zetas:
-//           bank 0 a/b = the wa words, bank 1 a/b = the wb words.
-// Layers follow each other without a gap. Step s of a layer needs results of
-// the previous layer up to step s + 16 at most; they were written at cycle
-// 2(s + 16) + 9 of that layer, before this read at cycle 64 + 2s.
-// INTT folds the final multiplication by 3303 into its last layer (m = 0,
-// zeta index 1): p[j] = (a + b) * 3303, p[j+len] = (Z[1] * 3303) * (b - a),
-// both mod q, which is equal to the C code's separate pass.
+// BASEMUL. One row (four coefficient pairs) per two cycles, Karatsuba style:
+//   h = 0: lanes 0-3 a0*b0, lanes 4-7 a1*b1
+//   h = 1: lanes 0-3 (a0+a1)*(b0+b1); lanes 4-7 (a1*b1)*Z2 of an earlier row
+//   c0 = a0*b0 + (a1*b1)*Z2,  c1 = (a0+a1)*(b0+b1) - a0*b0 - a1*b1  (mod q)
+// sa row and sb row (same row index, so the same bank) are read on both ports
+// in h = 0 cycles; dst is read for acc and written in h = 1 cycles.
 //
-// BASEMUL. One step is the words 2w (bank 0) and 2w+1 (bank 1). First pass of
-// the multipliers: a0*b0, a1*b1, a0*b1, a1*b0; second pass: (a1*b1) * Z2. The
-// first passes use the multiplier inputs in odd cycles, the second in even ones.
-// dst is read (port a) and written (port b) in odd cycles.
+// PADD/PSUB. One row per two cycles (sa and sb share a bank), no multiplier.
+//
+// In the signal names a number n means "valid n cycles after the read of the
+// step": read to write is 9 cycles (17 for BASEMUL, which passes the
+// multipliers twice).
 
 module mlkem_cop_poly
   import mlkem_cop_pkg::*;
@@ -100,7 +107,8 @@ module mlkem_cop_poly
     12'd2110, 12'd1219, 12'd2935, 12'd394, 12'd885, 12'd2444, 12'd2154, 12'd1175
   };
 
-  localparam logic [2:0] OpNtt = 3'd0, OpIntt = 3'd1, OpBasemul = 3'd2, OpSub = 3'd4;
+  localparam logic [2:0] OpNtt = 3'd0, OpIntt = 3'd1, OpBasemul = 3'd2,
+                         OpAdd = 3'd3, OpSub = 3'd4;
 
   // Z[1] * 3303 mod q: zeta of the last INTT layer with the 128^-1 scaling folded in.
   localparam logic [11:0] ZetaLastScaled = 12'((32'(ZETA[1]) * 32'd3303) % 32'(Q));
@@ -109,239 +117,354 @@ module mlkem_cop_poly
   localparam int unsigned BmRdD   = 13;  // BASEMUL: read of dst
   localparam int unsigned BmWrLat = 17;  // BASEMUL: write of dst
 
+  // ---- lane mapping helpers
+  // Row X of step s in layer m (the bit of weight len/8 is 0; Y = X with it set).
+  function automatic row_t row_x(logic [2:0] m, logic [3:0] s);
+    unique case (m)
+      3'd0:    return {1'b0, s};
+      3'd1:    return {s[3], 1'b0, s[2:0]};
+      3'd2:    return {s[3:2], 1'b0, s[1:0]};
+      3'd3:    return {s[3:1], 1'b0, s[0]};
+      default: return {s, 1'b0};
+    endcase
+  endfunction
+
+  function automatic row_t row_y(logic [2:0] m, logic [3:0] s);
+    unique case (m)
+      3'd0:    return {1'b1, s};
+      3'd1:    return {s[3], 1'b1, s[2:0]};
+      3'd2:    return {s[3:2], 1'b1, s[1:0]};
+      3'd3:    return {s[3:1], 1'b1, s[0]};
+      default: return {s, 1'b1};
+    endcase
+  endfunction
+
+  // Lane i of layer m: whether its pair is in row Y, and the positions of a and b.
+  function automatic logic lane_in_y(logic [2:0] m, int unsigned i);
+    return (m >= 3'd5) && (i >= 4);
+  endfunction
+
+  function automatic logic [2:0] lane_apos(logic [2:0] m, int unsigned i);
+    logic [2:0] q;
+    q = 3'(i & 3);
+    if (m <= 3'd4) return 3'(i);
+    if (m == 3'd5) return q;
+    return {q[1], 1'b0, q[0]};
+  endfunction
+
+  function automatic logic [2:0] lane_bpos(logic [2:0] m, int unsigned i);
+    if (m <= 3'd4) return 3'(i);
+    if (m == 3'd5) return lane_apos(m, i) + 3'd4;
+    return lane_apos(m, i) + 3'd2;
+  endfunction
+
+  function automatic coef_t lane_coef(mem_data_t row, logic [2:0] pos);
+    return row[12*pos+:12];
+  endfunction
+
   // =====================================================================
   // Step sequencing
   // =====================================================================
-  logic run_q, ph_q;              // steps left to start; cycle parity
+  logic run_q;
   logic [2:0] op_q;
   slot_t dst_q, sa_q, sb_q;
   logic acc_q;
   logic [2:0] m_q;                // NTT layer
-  logic [5:0] w_q;                // step: butterflies use w_q[4:0], others all 6 bits
+  logic [4:0] s_q;                // step: NTT/INTT use s_q[3:0], others the row
+  logic h_q;                      // second cycle of a two-cycle step
+  logic [RowsSlot-1:0] busy_q;    // rows with a pending write (NTT/INTT)
 
-  logic is_bf, is_bm;
+  logic is_bf, is_bm, is_as, half, two;
   assign is_bf = (op_q == OpNtt) || (op_q == OpIntt);
   assign is_bm = (op_q == OpBasemul);
+  assign is_as = !is_bf && !is_bm;
+  assign half  = (op_q == OpIntt) && (m_q == 3'd0);
+  assign two   = !is_bf || half;
 
-  logic rd_fire, layer_end, step_last;
-  assign rd_fire   = run_q && !ph_q;
-  assign layer_end = &w_q[4:0];
-  assign step_last = is_bf ? (layer_end && (op_q == OpNtt ? (m_q == 3'd6) : (m_q == 3'd0)))
-                           : &w_q;
+  row_t rx, ry;
+  assign rx = is_bf ? row_x(m_q, s_q[3:0]) : s_q;
+  assign ry = is_bf ? row_y(m_q, s_q[3:0]) : s_q;
 
-  // ---- butterfly addressing
-  logic [6:0] half;               // words between the two halves of a block (64 >> m)
-  logic [5:0] p0, p1;             // butterfly pair indices of this step
-  logic [5:0] blk0, blk1;         // block of each pair
-  logic [6:0] wa0, wb0, wa1, wb1; // word indices
+  logic stall, fire, rd0, step_end, layer_end, step_last;
+  assign stall     = is_bf && !h_q && (busy_q[rx] || busy_q[ry]);
+  assign fire      = run_q && !stall;
+  assign rd0       = fire && !h_q;
+  assign step_end  = !two || h_q;
+  assign layer_end = is_bf ? &s_q[3:0] : &s_q;
+  assign step_last = layer_end && (!is_bf || (op_q == OpNtt ? (m_q == 3'd6) : (m_q == 3'd0)));
 
-  always_comb begin
-    half = 7'd64 >> m_q;
-    p0   = {w_q[4:0], 1'b0};
-    p1   = {w_q[4:0], 1'b1};
-    blk0 = p0 >> (3'd6 - m_q);
-    blk1 = p1 >> (3'd6 - m_q);
-    wa0  = (7'(blk0) << (3'd7 - m_q)) | (7'(p0) & (half - 7'd1));
-    wa1  = (7'(blk1) << (3'd7 - m_q)) | (7'(p1) & (half - 7'd1));
-    wb0  = wa0 + half;
-    wb1  = wa1 + half;
-  end
-
-  function automatic logic [6:0] zeta_idx(logic [2:0] op, logic [2:0] m, logic [5:0] blk);
-    return (op == OpNtt) ? 7'((8'd1 << m) + 8'(blk)) : 7'((8'd2 << m) - 8'd1 - 8'(blk));
-  endfunction
-
-  // Information that travels with a step: word address within the slot for each
-  // bank port, and whether the two words of a pair are adjacent (m = 6).
+  // Information that travels with a step.
   typedef struct packed {
-    logic                 last;
-    logic                 adj;
-    logic [1:0][1:0][5:0] addr;   // [bank][port]
+    logic       vld;
+    logic       bm;     // BASEMUL step: only these continue after the write at 9
+    logic       h;
+    logic       rd;     // rows were read for it
+    logic       last;   // the write of this entry finishes the operation
+    logic [2:0] m;
+    row_t       x;
+    row_t       y;
   } tag_t;
   tag_t tag_0;
   tag_t tag_q[1:BmWrLat];
-  logic [BmWrLat:1] vld_q;
 
   always_comb begin
     tag_0      = '0;
-    tag_0.last = step_last;
-    tag_0.adj  = is_bf && (m_q == 3'd6);
-    if (!is_bf) begin
-      tag_0.addr = {4{w_q}};
-    end else if (m_q != 3'd6) begin
-      tag_0.addr[0][0] = wa0[6:1]; tag_0.addr[0][1] = wb0[6:1];
-      tag_0.addr[1][0] = wa1[6:1]; tag_0.addr[1][1] = wb1[6:1];
-    end else begin
-      tag_0.addr[0][0] = wa0[6:1]; tag_0.addr[1][0] = wb0[6:1];
-      tag_0.addr[0][1] = wa1[6:1]; tag_0.addr[1][1] = wb1[6:1];
-    end
+    // PADD/PSUB have nothing to do in their second cycle.
+    tag_0.vld  = fire && !(is_as && h_q);
+    tag_0.bm   = is_bm;
+    tag_0.h    = h_q;
+    tag_0.rd   = rd0;
+    // The write of a two-cycle butterfly step happens with h = 1, that of
+    // BASEMUL/PADD/PSUB with h = 0.
+    tag_0.last = step_last && (is_bf ? step_end : !h_q);
+    tag_0.m    = m_q;
+    tag_0.x    = rx;
+    tag_0.y    = ry;
   end
+
+  // Writes of the butterfly steps and the other operations (see the datapath).
+  logic half_9, wr_bf, hold_b, wr_as, rd_d, wr_bm;
+  assign half_9 = (op_q == OpIntt) && (tag_q[WrLat].m == 3'd0);
+  assign wr_bf  = tag_q[WrLat].vld && is_bf && (!half_9 || tag_q[WrLat].h);
+  assign hold_b = tag_q[WrLat].vld && is_bf && half_9 && !tag_q[WrLat].h;
+  assign wr_as  = tag_q[WrLat].vld && is_as;
+  assign rd_d   = tag_q[BmRdD].vld && is_bm && !tag_q[BmRdD].h && acc_q;
+  assign wr_bm  = tag_q[BmWrLat].vld && is_bm && !tag_q[BmWrLat].h;
+  assign done_o = ((wr_bf || wr_as) && tag_q[WrLat].last) || (wr_bm && tag_q[BmWrLat].last);
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      run_q <= 1'b0;
-      ph_q  <= 1'b0;
-      op_q  <= '0;
-      dst_q <= '0;
-      sa_q  <= '0;
-      sb_q  <= '0;
-      acc_q <= 1'b0;
-      m_q   <= '0;
-      w_q   <= '0;
-      vld_q <= '0;
+      run_q  <= 1'b0;
+      op_q   <= '0;
+      dst_q  <= '0;
+      sa_q   <= '0;
+      sb_q   <= '0;
+      acc_q  <= 1'b0;
+      m_q    <= '0;
+      s_q    <= '0;
+      h_q    <= 1'b0;
+      busy_q <= '0;
+      for (int i = 1; i <= int'(BmWrLat); i++) tag_q[i] <= '0;
     end else begin
-      ph_q  <= !ph_q;
-      vld_q <= {vld_q[BmWrLat-1:1], rd_fire};
-      // Only BASEMUL uses the stages after the first write point.
-      vld_q[WrLat+1] <= vld_q[WrLat] && is_bm;
-      if (rd_fire) begin
-        w_q <= w_q + 1'b1;
-        if (is_bf && layer_end) begin
-          w_q <= '0;
-          m_q <= (op_q == OpNtt) ? m_q + 1'b1 : m_q - 1'b1;
+      tag_q[1] <= tag_0;
+      for (int i = 2; i <= int'(BmWrLat); i++) tag_q[i] <= tag_q[i-1];
+      // Only BASEMUL uses the stages after the first write point, so a following
+      // BASEMUL never sees entries of the operation before it there.
+      tag_q[WrLat+1].vld <= tag_q[WrLat].vld && tag_q[WrLat].bm;
+      // Scoreboard: rows become busy when read and free when written back.
+      if (wr_bf) begin
+        busy_q[tag_q[WrLat].x] <= 1'b0;
+        busy_q[tag_q[WrLat].y] <= 1'b0;
+      end
+      if (rd0 && is_bf) begin
+        busy_q[rx] <= 1'b1;
+        busy_q[ry] <= 1'b1;
+      end
+      if (fire) begin
+        h_q <= two && !h_q;
+        if (step_end) begin
+          s_q <= s_q + 1'b1;
+          if (is_bf && layer_end) begin
+            s_q <= '0;
+            m_q <= (op_q == OpNtt) ? m_q + 1'b1 : m_q - 1'b1;
+          end
+          if (step_last) run_q <= 1'b0;
         end
-        if (step_last) run_q <= 1'b0;
       end
       if (start_i) begin
-        run_q <= 1'b1;
-        ph_q  <= 1'b0;
-        w_q   <= '0;
-        m_q   <= (op_i == OpNtt) ? 3'd0 : 3'd6;
-        op_q  <= op_i;
-        dst_q <= dst_i;
-        sa_q  <= sa_i;
-        sb_q  <= sb_i;
-        acc_q <= acc_i;
+        run_q  <= 1'b1;
+        s_q    <= '0;
+        h_q    <= 1'b0;
+        busy_q <= '0;
+        m_q    <= (op_i == OpNtt) ? 3'd0 : 3'd6;
+        op_q   <= op_i;
+        dst_q  <= dst_i;
+        sa_q   <= sa_i;
+        sb_q   <= sb_i;
+        acc_q  <= acc_i;
       end
     end
   end
 
   // =====================================================================
-  // Datapath. Index j = word pair (butterflies) or bank (other operations),
-  // l = coefficient within the word. No resets: validity is tracked by vld_q.
+  // Datapath. Index i = lane, k = coefficient pair of a row (BASEMUL).
+  // No resets: validity is tracked by the tags.
   // =====================================================================
-  logic [6:0] k_1[2];                  // zeta indices
-  logic       scale_1, scale;          // last INTT layer
-  coef_t      z_2[2];
-  mem_data_t  x_2[2], y_2[2];          // the two words of each pair
+  logic [6:0] k_1[Lanes];               // zeta index of each lane
+  logic       scale_1;
+  coef_t      z_2[Lanes];
+  mem_data_t  x_2, y_2;                 // rows X and Y (sa and sb row)
 
-  coef_t ma_3[2][2][2], mb_3[2][2][2]; // multiplier operands [j][l][lane]
-  coef_t res  [2][2][2];               // multiplier results, 5 cycles later
-  coef_t v_q  [2][2][3:8];             // value that bypasses the multipliers
-  logic [8:2] scale_q;
+  coef_t ma_3[Lanes], mb_3[Lanes];      // multiplier operands
+  coef_t res [Lanes];                   // multiplier results, 5 cycles later
+  coef_t v_q [Lanes][3:8];              // value that bypasses the multiplier
+  coef_t a_9[Lanes], b_9[Lanes];        // new a and b of each lane
+  coef_t bh_q[Lanes];                   // b' of the first cycle of a last-layer INTT step
 
-  coef_t ra_9[2][2], rb_9[2][2];       // new coefficients of the x and y word
-  coef_t m11_9[2], z2_9[2];            // operands of the second BASEMUL pass
-  coef_t c00_q[2][9:15], c1_q[2][9:16];
-  coef_t c0_16[2];
-  mem_data_t d_15[2], d_16[2], bm_17[2];
+  // BASEMUL
+  coef_t s_9[4], m11_9[4], z2_9[4];     // a0b0 + a1b1, a1b1 and its zeta
+  coef_t c00_q[4][9:15], c1_q[4][10:16];
+  coef_t c0_16[4];
+  mem_data_t d_15, d_16, bm_17;
 
-  assign scale = (op_q == OpIntt) && (m_q == 3'd0);
+  for (genvar i = 0; i < Lanes; i++) begin : gen_lane
+    mlkem_cop_mulmod i_mulmod (.clk_i(clk_i), .a_i(ma_3[i]), .b_i(mb_3[i]), .res_o(res[i]));
+  end
 
-  for (genvar j = 0; j < 2; j++) begin : gen_pair
-    for (genvar l = 0; l < 2; l++) begin : gen_coef
-      for (genvar n = 0; n < 2; n++) begin : gen_lane
-        mlkem_cop_mulmod i_mulmod (
-            .clk_i(clk_i), .a_i(ma_3[j][l][n]), .b_i(mb_3[j][l][n]), .res_o(res[j][l][n]));
-      end
+  // Zeta index of lane i at issue: block of its a coefficient in layer m.
+  logic [6:0] k_0[Lanes];
+  always_comb begin
+    for (int i = 0; i < Lanes; i++) begin
+      automatic row_t       r  = lane_in_y(m_q, i) ? ry : rx;
+      automatic logic [7:0] ca = {r, lane_apos(m_q, i)};
+      automatic logic [6:0] blk = 7'(ca >> (4'd8 - 4'(m_q)));
+      k_0[i] = (op_q == OpNtt) ? 7'((8'd1 << m_q) + 8'(blk)) : 7'((8'd2 << m_q) - 8'd1 - 8'(blk));
     end
   end
 
   always_ff @(posedge clk_i) begin
-    tag_q[1] <= tag_0;
-    for (int i = 2; i <= int'(BmWrLat); i++) tag_q[i] <= tag_q[i-1];
-
     // 0 -> 1 -> 2: zeta lookup next to the memory read
-    k_1[0]  <= zeta_idx(op_q, m_q, blk0);
-    k_1[1]  <= zeta_idx(op_q, m_q, blk1);
-    scale_1 <= scale;
-    scale_q <= {scale_q[7:2], scale_1};
-    for (int j = 0; j < 2; j++) z_2[j] <= scale_1 ? ZetaLastScaled : ZETA[k_1[j]];
+    k_1     <= k_0;
+    scale_1 <= half;
+    for (int i = 0; i < Lanes; i++) z_2[i] <= scale_1 ? ZetaLastScaled : ZETA[k_1[i]];
 
-    // 1 -> 2: memory data, sorted into word pairs
-    x_2[0] <= mem_rdata_i[0][0];
-    y_2[0] <= tag_q[1].adj ? mem_rdata_i[1][0] : mem_rdata_i[0][1];
-    x_2[1] <= tag_q[1].adj ? mem_rdata_i[0][1] : mem_rdata_i[1][0];
-    y_2[1] <= mem_rdata_i[1][1];
+    // 1 -> 2: memory rows. A step reads X and Y on port a of both banks;
+    // BASEMUL/PADD/PSUB read sa and sb on both ports of one bank.
+    if (tag_q[1].rd) begin
+      x_2 <= mem_rdata_i[row_bank(tag_q[1].x)][0];
+      y_2 <= is_bf ? mem_rdata_i[!row_bank(tag_q[1].x)][0] : mem_rdata_i[row_bank(tag_q[1].x)][1];
+    end
 
-    for (int j = 0; j < 2; j++) begin
-      // 2 -> 3: sums and differences, multiplier operands
-      for (int l = 0; l < 2; l++) begin
-        automatic coef_t a = x_2[j][12*l+:12];
-        automatic coef_t b = y_2[j][12*l+:12];
-        automatic coef_t sum = add_q(a, b);
-        automatic coef_t dif = (op_q == OpSub) ? sub_q(a, b) : sub_q(b, a);
-        ma_3[j][l][0] <= z_2[j];
-        mb_3[j][l][0] <= (op_q == OpNtt) ? b : dif;
-        ma_3[j][l][1] <= 12'd3303;
-        mb_3[j][l][1] <= sum;
-        v_q[j][l][3]  <= (op_q == OpNtt) ? a : (op_q == OpSub) ? dif : sum;
-        for (int i = 4; i <= 8; i++) v_q[j][l][i] <= v_q[j][l][i-1];
+    // 2 -> 3: gather network, sums and differences, multiplier operands
+    for (int i = 0; i < Lanes; i++) begin
+      automatic logic [2:0] m  = tag_q[2].m;
+      automatic mem_data_t  ra = lane_in_y(m, i) ? y_2 : x_2;
+      automatic mem_data_t  rb = (m <= 3'd4) ? y_2 : ra;
+      automatic coef_t a = is_bf ? lane_coef(ra, lane_apos(m, i)) : lane_coef(x_2, 3'(i));
+      automatic coef_t b = is_bf ? lane_coef(rb, lane_bpos(m, i)) : lane_coef(y_2, 3'(i));
+      automatic coef_t sum = add_q(a, b);
+      automatic coef_t dif = (op_q == OpSub) ? sub_q(a, b) : sub_q(b, a);
+      ma_3[i]   <= z_2[i];
+      mb_3[i]   <= (op_q == OpNtt) ? b : dif;
+      v_q[i][3] <= (op_q == OpNtt) ? a : (op_q == OpSub) ? dif : sum;
+      if (op_q == OpIntt && m == 3'd0 && tag_q[2].h) begin
+        ma_3[i] <= 12'd3303;
+        mb_3[i] <= sum;
       end
-      if (is_bm) begin
-        ma_3[j][0][0] <= x_2[j][11:0];  mb_3[j][0][0] <= y_2[j][11:0];   // a0*b0
-        ma_3[j][0][1] <= x_2[j][23:12]; mb_3[j][0][1] <= y_2[j][23:12];  // a1*b1
-        ma_3[j][1][0] <= x_2[j][11:0];  mb_3[j][1][0] <= y_2[j][23:12];  // a0*b1
-        ma_3[j][1][1] <= x_2[j][23:12]; mb_3[j][1][1] <= y_2[j][11:0];   // a1*b0
-        if (vld_q[9]) begin
-          ma_3[j][0][0] <= m11_9[j];    mb_3[j][0][0] <= z2_9[j];        // second pass
+      for (int n = 4; n <= 8; n++) v_q[i][n] <= v_q[i][n-1];
+    end
+    if (is_bm) begin
+      for (int k = 0; k < 4; k++) begin
+        automatic coef_t a0 = lane_coef(x_2, 3'(2*k)), a1 = lane_coef(x_2, 3'(2*k+1));
+        automatic coef_t b0 = lane_coef(y_2, 3'(2*k)), b1 = lane_coef(y_2, 3'(2*k+1));
+        if (!tag_q[2].h) begin
+          ma_3[k] <= a0;  mb_3[k] <= b0;                      // a0*b0
+          ma_3[k+4] <= a1;  mb_3[k+4] <= b1;                  // a1*b1
+        end else begin
+          ma_3[k] <= add_q(a0, a1);  mb_3[k] <= add_q(b0, b1);  // (a0+a1)*(b0+b1)
+        end
+        if (tag_q[9].vld && !tag_q[9].h) begin
+          ma_3[k+4] <= z2_9[k];  mb_3[k+4] <= m11_9[k];       // second pass: (a1*b1)*Z2
         end
       end
+    end
 
-      // 8 -> 9: end of the butterfly, PADD, PSUB
-      for (int l = 0; l < 2; l++) begin
-        ra_9[j][l] <= (op_q == OpNtt) ? add_q(v_q[j][l][8], res[j][l][0])
-                                      : (scale_q[8] ? res[j][l][1] : v_q[j][l][8]);
-        rb_9[j][l] <= (op_q == OpNtt) ? sub_q(v_q[j][l][8], res[j][l][0]) : res[j][l][0];
-      end
+    // 8 -> 9: end of the butterfly, PADD, PSUB
+    for (int i = 0; i < Lanes; i++) begin
+      a_9[i] <= (op_q == OpNtt) ? add_q(v_q[i][8], res[i])
+                                : ((op_q == OpIntt && tag_q[8].m == 3'd0) ? res[i] : v_q[i][8]);
+      b_9[i] <= (op_q == OpNtt) ? sub_q(v_q[i][8], res[i]) : res[i];
+      if (hold_b) bh_q[i] <= b_9[i];
+    end
 
-      // BASEMUL: c0 = a0*b0 + (a1*b1)*Z2[word], c1 = a0*b1 + a1*b0, result (dst if acc) + c
-      m11_9[j]    <= res[j][0][1];
-      z2_9[j]     <= ZETA2[{tag_q[8].addr[0][0], 1'(j)}];
-      c00_q[j][9] <= res[j][0][0];
-      c1_q[j][9]  <= add_q(res[j][1][0], res[j][1][1]);
-      for (int i = 10; i <= 15; i++) c00_q[j][i] <= c00_q[j][i-1];
-      for (int i = 10; i <= 16; i++) c1_q[j][i] <= c1_q[j][i-1];
-      c0_16[j] <= add_q(c00_q[j][15], res[j][0][0]);
-      d_15[j]  <= mem_rdata_i[j][0];
-      d_16[j]  <= d_15[j];
-      bm_17[j] <= acc_q ? {add_q(d_16[j][23:12], c1_q[j][16]), add_q(d_16[j][11:0], c0_16[j])}
-                        : {c1_q[j][16], c0_16[j]};
+    // BASEMUL tail
+    for (int k = 0; k < 4; k++) begin
+      s_9[k]      <= add_q(res[k], res[k+4]);
+      m11_9[k]    <= res[k+4];
+      z2_9[k]     <= ZETA2[{tag_q[8].x, 2'(k)}];
+      c00_q[k][9] <= res[k];
+      for (int n = 10; n <= 15; n++) c00_q[k][n] <= c00_q[k][n-1];
+      c1_q[k][10] <= sub_q(res[k], s_9[k]);   // the product (a0+a1)*(b0+b1) arrives at 9
+      for (int n = 11; n <= 16; n++) c1_q[k][n] <= c1_q[k][n-1];
+      c0_16[k]    <= add_q(c00_q[k][15], res[k+4]);
+    end
+    d_15 <= mem_rdata_i[row_bank(tag_q[14].x)][0];
+    d_16 <= d_15;
+    for (int k = 0; k < 4; k++) begin
+      bm_17[24*k+:12]    <= acc_q ? add_q(lane_coef(d_16, 3'(2*k)), c0_16[k]) : c0_16[k];
+      bm_17[24*k+12+:12] <= acc_q ? add_q(lane_coef(d_16, 3'(2*k+1)), c1_q[k][16]) : c1_q[k][16];
     end
   end
 
   // =====================================================================
-  // Memory ports
+  // Scatter network and memory ports
   // =====================================================================
-  logic wr_bf, wr_as, wr_bm, rd_d;
-  mem_data_t nx[2], ny[2];             // new words of each pair
-  assign wr_bf = vld_q[WrLat] && is_bf;
-  assign wr_as = vld_q[WrLat] && !is_bf && !is_bm;
-  assign rd_d  = vld_q[BmRdD];
-  assign wr_bm = vld_q[BmWrLat];
-  assign done_o = ((wr_bf || wr_as) && tag_q[WrLat].last) || (wr_bm && tag_q[BmWrLat].last);
+  mem_data_t nx, ny, nd;   // new rows X and Y; PADD/PSUB result row
+  always_comb begin
+    automatic logic [2:0] m = tag_q[WrLat].m;
+    nx = '0;
+    ny = '0;
+    for (int i = 0; i < Lanes; i++) begin
+      automatic coef_t bn = half_9 ? bh_q[i] : b_9[i];
+      if (lane_in_y(m, i)) begin
+        ny[12*lane_apos(m, i)+:12] = a_9[i];
+        ny[12*lane_bpos(m, i)+:12] = bn;
+      end else if (m <= 3'd4) begin
+        nx[12*i+:12] = a_9[i];
+        ny[12*i+:12] = bn;
+      end else begin
+        nx[12*lane_apos(m, i)+:12] = a_9[i];
+        nx[12*lane_bpos(m, i)+:12] = bn;
+      end
+      nd[12*i+:12] = a_9[i];
+    end
+  end
 
   always_comb begin
-    for (int j = 0; j < 2; j++) begin
-      nx[j] = {ra_9[j][1], ra_9[j][0]};
-      ny[j] = {rb_9[j][1], rb_9[j][0]};
-    end
     for (int k = 0; k < 2; k++) begin
-      // Port a: reads in even cycles; odd cycles write, or read dst for BASEMUL.
-      mem_en_o[k][0]   = rd_fire || wr_bf || wr_as || rd_d;
-      mem_we_o[k][0]   = wr_bf || wr_as;
-      mem_addr_o[k][0] = !ph_q ? {is_bf ? dst_q : sa_q, tag_0.addr[k][0]}
-                               : {dst_q, is_bm ? tag_q[BmRdD].addr[k][0] : tag_q[WrLat].addr[k][0]};
-      // Port b: reads in even cycles; odd cycles write.
-      mem_en_o[k][1]   = rd_fire || wr_bf || wr_bm;
-      mem_we_o[k][1]   = wr_bf || wr_bm;
-      mem_addr_o[k][1] = !ph_q ? {is_bf ? dst_q : sb_q, tag_0.addr[k][1]}
-                               : {dst_q, is_bm ? tag_q[BmWrLat].addr[k][1] : tag_q[WrLat].addr[k][1]};
+      // Port a: reads of a step; dst read of BASEMUL with acc.
+      mem_en_o[k][0]    = 1'b0;
+      mem_we_o[k][0]    = 1'b0;
+      mem_addr_o[k][0]  = '0;
+      mem_wdata_o[k][0] = '0;
+      if (rd0 && (is_bf || row_bank(rx) == 1'(k))) begin
+        mem_en_o[k][0]   = 1'b1;
+        mem_addr_o[k][0] = is_bf ? {dst_q, bank_row((row_bank(rx) == 1'(k)) ? rx : ry)}
+                                 : {sa_q, bank_row(rx)};
+      end
+      if (rd_d && row_bank(tag_q[BmRdD].x) == 1'(k)) begin
+        mem_en_o[k][0]   = 1'b1;
+        mem_addr_o[k][0] = {dst_q, bank_row(tag_q[BmRdD].x)};
+      end
+      // Port b: sb read of BASEMUL/PADD/PSUB; every write.
+      mem_en_o[k][1]    = 1'b0;
+      mem_we_o[k][1]    = 1'b0;
+      mem_addr_o[k][1]  = '0;
+      mem_wdata_o[k][1] = '0;
+      if (rd0 && !is_bf && row_bank(rx) == 1'(k)) begin
+        mem_en_o[k][1]   = 1'b1;
+        mem_addr_o[k][1] = {sb_q, bank_row(rx)};
+      end
+      if (wr_bf) begin
+        mem_en_o[k][1]    = 1'b1;
+        mem_we_o[k][1]    = 1'b1;
+        mem_addr_o[k][1]  = {dst_q, bank_row((row_bank(tag_q[WrLat].x) == 1'(k)) ? tag_q[WrLat].x
+                                                                                : tag_q[WrLat].y)};
+        mem_wdata_o[k][1] = (row_bank(tag_q[WrLat].x) == 1'(k)) ? nx : ny;
+      end
+      if (wr_as && row_bank(tag_q[WrLat].x) == 1'(k)) begin
+        mem_en_o[k][1]    = 1'b1;
+        mem_we_o[k][1]    = 1'b1;
+        mem_addr_o[k][1]  = {dst_q, bank_row(tag_q[WrLat].x)};
+        mem_wdata_o[k][1] = nd;
+      end
+      if (wr_bm && row_bank(tag_q[BmWrLat].x) == 1'(k)) begin
+        mem_en_o[k][1]    = 1'b1;
+        mem_we_o[k][1]    = 1'b1;
+        mem_addr_o[k][1]  = {dst_q, bank_row(tag_q[BmWrLat].x)};
+        mem_wdata_o[k][1] = bm_17;
+      end
     end
-    mem_wdata_o[0][0] = nx[0];
-    mem_wdata_o[0][1] = is_bm ? bm_17[0] : (tag_q[WrLat].adj ? nx[1] : ny[0]);
-    mem_wdata_o[1][0] = tag_q[WrLat].adj ? ny[0] : nx[1];
-    mem_wdata_o[1][1] = is_bm ? bm_17[1] : ny[1];
   end
 
 endmodule

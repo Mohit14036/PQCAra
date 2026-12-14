@@ -48,7 +48,7 @@ rm -f "build/$TARGET/compile/$TEST/$TEST.elf"
   --inc $C/env --inc $C/common --inc "$APPS" --inc "$ROOT/sw/lib" --inc "$ROOT/../mlkem_c" \
   --options O2 --options g --options static --options mcmodel=medany \
   --options fvisibility=hidden --options nostartfiles "${DEF_OPTS[@]}" \
-  $C/common/syscalls.c $C/common/crt.S "${LIB_SRCS[@]}" "$APPS/$TEST.c" > /dev/null 2>&1
+  $C/common/syscalls.c $C/common/crt.S "${LIB_SRCS[@]}" "$APPS/$TEST.c" > /dev/null 2>&1 || true  # errors: compile.log below
 if [[ ! -f build/$TARGET/compile/$TEST/$TEST.elf ]]; then
   cat build/$TARGET/compile/$TEST/compile.log; exit 1
 fi

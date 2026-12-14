@@ -52,17 +52,29 @@ static Vtb_poly *t;
 static uint64_t cyc;
 static void tick() { t->clk_i = 0; t->eval(); t->clk_i = 1; t->eval(); cyc++; }
 
+// A memory row holds 8 coefficients, 12 bits each (96 bits = 3 Verilator words).
 static void put(int slot, const uint16_t *v) {
-    for (int w = 0; w < 128; w++) {
-        t->h_en_i = 1; t->h_we_i = 1; t->h_addr_i = (slot << 7) | w;
-        t->h_wdata_i = (uint32_t)v[2*w] | ((uint32_t)v[2*w+1] << 12); tick();
+    for (int r = 0; r < 32; r++) {
+        t->h_en_i = 1; t->h_we_i = 1; t->h_addr_i = (slot << 5) | r;
+        for (int k = 0; k < 3; k++) t->h_wdata_i[k] = 0;
+        for (int l = 0; l < 8; l++) {
+            unsigned b = 12 * l; uint64_t c = v[8 * r + l];
+            t->h_wdata_i[b / 32] |= (uint32_t)(c << (b % 32));
+            if (b % 32 > 20) t->h_wdata_i[b / 32 + 1] |= (uint32_t)(c >> (32 - b % 32));
+        }
+        tick();
     }
     t->h_en_i = 0; t->h_we_i = 0;
 }
 static void get(int slot, uint16_t *v) {
-    for (int w = 0; w < 128; w++) {
-        t->h_en_i = 1; t->h_we_i = 0; t->h_addr_i = (slot << 7) | w; tick();
-        t->eval(); v[2*w] = t->h_rdata_o & 0xFFF; v[2*w+1] = (t->h_rdata_o >> 12) & 0xFFF;
+    for (int r = 0; r < 32; r++) {
+        t->h_en_i = 1; t->h_we_i = 0; t->h_addr_i = (slot << 5) | r; tick();
+        t->eval();
+        for (int l = 0; l < 8; l++) {
+            unsigned b = 12 * l;
+            uint64_t w = t->h_rdata_o[b / 32] | (b / 32 < 2 ? (uint64_t)t->h_rdata_o[b / 32 + 1] << 32 : 0);
+            v[8 * r + l] = (w >> (b % 32)) & 0xFFF;
+        }
     }
     t->h_en_i = 0;
 }

@@ -30,14 +30,19 @@ static Vtb_keccak *t;
 static uint16_t slots[32][256];
 static uint64_t cyc;
 
+static int gnt_mode;   // 0: memory port always granted, 1: granted at random
 static void tick() {
+    t->mem_gnt_i = gnt_mode ? (rand() % 5 < 3) : 1;
     t->clk_i = 0; t->eval();
-    for (int p = 0; p < 2; p++)                 // capture poly memory writes, both ports
-        if (t->mem_en_o[p] && t->mem_we_o[p]) {
-            unsigned s = t->mem_addr_o[p] >> 7, w = t->mem_addr_o[p] & 127;
-            slots[s][2 * w] = t->mem_wdata_o[p] & 0xFFF;
-            slots[s][2 * w + 1] = (t->mem_wdata_o[p] >> 12) & 0xFFF;
+    if (t->mem_en_o && t->mem_we_o && t->mem_gnt_i) {   // capture poly memory row writes
+        unsigned s = t->mem_addr_o >> 5, r = t->mem_addr_o & 31;
+        for (int l = 0; l < 8; l++) {       // 8 coefficients of 12 bits in a 96-bit row
+            unsigned b = 12 * l;
+            uint64_t w = t->mem_wdata_o[b / 32] |
+                         (b / 32 < 2 ? (uint64_t)t->mem_wdata_o[b / 32 + 1] << 32 : 0);
+            slots[s][8 * r + l] = (w >> (b % 32)) & 0xFFF;
         }
+    }
     t->clk_i = 1; t->eval(); cyc++;
 }
 
@@ -66,6 +71,7 @@ int main(int argc, char **argv) {
 
     for (int stall = 0; stall < 2; stall++) {
         t->stall_i = stall;
+        gnt_mode = stall;   // the second pass also withholds the memory port at random
         // ---- hashes, all modes, lengths around the rates, any alignment
         static const int lens[] = {0, 1, 7, 8, 33, 71, 72, 73, 135, 136, 137, 167, 168, 169, 300, 1184};
         for (int mode = 0; mode < 4; mode++)
@@ -109,8 +115,9 @@ int main(int argc, char **argv) {
                 if (bad && fails < 3) printf("  NOISE coef %d got %u expected %u\n", first, slots[s][first], exp[first]);
                 check(bad == 0, "NOISE eta/nonce", eta, n);
             }
+        printf("cycles (%s): GENA %lu NOISE %lu\n",
+               stall ? "AXI stalls, memory port 60 %" : "no stalls", cg, cn);
     }
-    printf("cycles (with stalls): GENA %lu NOISE %lu\n", cg, cn);
     printf(fails ? "keccak unit test: FAILED (%d)\n" : "keccak unit test: PASSED\n", fails);
     delete t;
     return fails != 0;

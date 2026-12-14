@@ -1,6 +1,7 @@
 // Keccak-f[1600] sponge core of the ML-KEM co-processor.
 //
-// One round per cycle (24 cycles per permutation). The sponge follows the C
+// RoundsPerCycle rounds per cycle: 1 (24 cycles per permutation) or 2 (12 cycles,
+// twice the round logic and a longer path). The sponge follows the C
 // reference (kec_absorb / kec_finalize / kec_squeeze) exactly:
 //   - absorbing XORs bytes into the state at byte position pos; when pos
 //     reaches the rate the permutation runs at once and pos returns to 0;
@@ -13,7 +14,9 @@
 //   out: the consumer sees out_n_o bytes in out_data_o and takes out_take_i.
 // Lane i of the state is s[i] in the C code (x + 5y), little-endian bytes.
 
-module mlkem_cop_keccak_core (
+module mlkem_cop_keccak_core #(
+    parameter int unsigned RoundsPerCycle = 2
+) (
     input  logic        clk_i,
     input  logic        rst_ni,
     // KINIT: 0 SHA3-256, 1 SHA3-512, 2 SHAKE128, 3 SHAKE256
@@ -115,9 +118,10 @@ module mlkem_cop_keccak_core (
         default: begin rate_d = 8'd136; ds_d = 8'h1f; end  // SHAKE256
       endcase
     end else if (perm_q) begin
-      st_d  = keccak_round(st_q, RC[rnd_q]);
-      rnd_d = rnd_q + 1'b1;
-      if (rnd_q == 5'd23) perm_d = 1'b0;
+      st_d = keccak_round(st_q, RC[rnd_q]);
+      if (RoundsPerCycle == 2) st_d = keccak_round(st_d, RC[rnd_q + 1'b1]);
+      rnd_d = rnd_q + 5'(RoundsPerCycle);
+      if (rnd_q == 5'(24 - RoundsPerCycle)) perm_d = 1'b0;
     end else if (in_valid_i && in_n_i != '0 && !sq_q) begin
       st_d[lane] = st_q[lane] ^ ((in_data_i & in_mask) << shift);
       pos_d = pos_q + 8'(in_n_i);

@@ -49,13 +49,14 @@
 #define KG_S   0              /* s_hat[0..K-1]               */
 #define KG_E   (K)            /* e_hat[0..K-1]               */
 #define KG_T   (2 * K)        /* t_hat[0..K-1]               */
-#define KG_A   (3 * K)        /* one matrix entry at a time  */
+#define KG_A   (3 * K)        /* matrix entries: slots 3K and 3K+1 in turn, */
+                               /* so GENA of the next entry overlaps BASEMUL */
 /* K-PKE.Encrypt (also the re-encryption in Decaps) */
 #define EN_T   0              /* t_hat[0..K-1] from ek       */
 #define EN_Y   (K)            /* y_hat[0..K-1]               */
 #define EN_E1  (2 * K)        /* e1[0..K-1]                  */
 #define EN_E2  (3 * K)        /* e2                          */
-#define EN_A   (3 * K + 1)    /* one matrix entry at a time  */
+#define EN_A   (3 * K + 1)    /* matrix entries, with EN_A2  */
 #define EN_U   (3 * K + 2)    /* u[0..K-1]                   */
 #define EN_V   (4 * K + 2)    /* v                           */
 #define EN_MU  (4 * K + 3)    /* mu = Decompress_1(m)        */
@@ -64,6 +65,9 @@
 #define DE_W   (4 * K + 5)    /* w = s^T u, then v - w       */
 #define DE_U   (4 * K + 6)    /* u_i from ct, NTT            */
 #define DE_S   (4 * K + 7)    /* s_hat_i from dk             */
+#define EN_A2  (4 * K + 8)    /* second matrix slot of Encrypt */
+#define DE_U2  (4 * K + 9)    /* second u / s slots of Decrypt: loading the */
+#define DE_S2  (4 * K + 10)   /* next pair overlaps NTT/BASEMUL of this one */
 _Static_assert(DE_S < 32, "poly slots exhausted");
 
 /* ------------------------------------------------- aligned staging buffers */
@@ -114,8 +118,9 @@ static void pke_encrypt_queue(uint8_t *ct, const uint8_t *ek, const uint8_t *m, 
     cop_noise(EN_E2, r, nonce++, MLKEM_ETA2);
     for (int i = 0; i < K; i++) {                         /* u = NTT^-1(A^T y) + e1 */
         for (int j = 0; j < K; j++) {
-            cop_gena(EN_A, rho, i, j);                    /* A[j][i] */
-            cop_basemul(EN_U + i, EN_A, EN_Y + j, j > 0);
+            unsigned a = ((i * K + j) & 1) ? EN_A2 : EN_A;
+            cop_gena(a, rho, i, j);                       /* A[j][i] */
+            cop_basemul(EN_U + i, a, EN_Y + j, j > 0);
         }
         cop_intt(EN_U + i);
         cop_add(EN_U + i, EN_U + i, EN_E1 + i);
@@ -134,10 +139,11 @@ static void pke_encrypt_queue(uint8_t *ct, const uint8_t *ek, const uint8_t *m, 
 static void pke_decrypt_queue(uint8_t *m, const uint8_t *ct, const uint8_t *dk) {
     cop_load(DE_V, ct + 32 * DU * K, DV, 1);
     for (int i = 0; i < K; i++) {                         /* w = s^T NTT(u) */
-        cop_load(DE_U, ct + 32 * DU * i, DU, 1);
-        cop_ntt(DE_U);
-        cop_load(DE_S, dk + 384 * i, 12, 0);
-        cop_basemul(DE_W, DE_S, DE_U, i > 0);
+        unsigned u = (i & 1) ? DE_U2 : DE_U, s = (i & 1) ? DE_S2 : DE_S;
+        cop_load(u, ct + 32 * DU * i, DU, 1);
+        cop_ntt(u);
+        cop_load(s, dk + 384 * i, 12, 0);
+        cop_basemul(DE_W, s, u, i > 0);
     }
     cop_intt(DE_W);
     cop_sub(DE_W, DE_V, DE_W);                            /* v - NTT^-1(w) */
@@ -164,10 +170,15 @@ void mlkem_keygen_derand(uint8_t *pk, uint8_t *sk, const uint8_t d[32], const ui
     for (int i = 0; i < K; i++) { cop_noise(KG_E + i, sigma, K + i, MLKEM_ETA1); cop_ntt(KG_E + i); }
     for (int i = 0; i < K; i++) {                         /* t = A s + e */
         for (int j = 0; j < K; j++) {
-            cop_gena(KG_A, rho, j, i);                    /* A[i][j] */
-            cop_basemul(KG_T + i, KG_A, KG_S + j, j > 0);
+            unsigned a = KG_A + ((i * K + j) & 1);
+            cop_gena(a, rho, j, i);                       /* A[i][j] */
+            cop_basemul(KG_T + i, a, KG_S + j, j > 0);
         }
         cop_add(KG_T + i, KG_T + i, KG_E + i);
+    }
+    /* Stores after the matrix loop, so that they do not hold up the queue
+     * between the GENAs (the LSU and Keccak share the AXI port). */
+    for (int i = 0; i < K; i++) {
         cop_store(pkw + 384 * i, KG_T + i, 12, 0);        /* ek = ByteEncode_12(t) || rho */
         cop_store(sk_ek + 384 * i, KG_T + i, 12, 0);
         cop_store(skw + 384 * i, KG_S + i, 12, 0);        /* dk = ByteEncode_12(s) */

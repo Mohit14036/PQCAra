@@ -12,21 +12,40 @@ package mlkem_cop_pkg;
   localparam int unsigned CoefW  = 12;    // bits per coefficient
 
   // ---------------------------------------------------------------- poly memory
-  // 32 slots x 128 words, each word holds two coefficients {c[2i+1], c[2i]}.
+  // 32 slots x 32 rows. A row is a vector of Lanes = 8 coefficients
+  // {c[8r+7], ..., c[8r]} (coefficient 8r+l in bits 12l+11:12l), the unit every
+  // memory port, the poly unit's lanes, the LSU and the samplers work on.
+  localparam int unsigned Lanes     = 8;
   localparam int unsigned NrSlots   = 32;
   localparam int unsigned SlotW     = $clog2(NrSlots);
-  localparam int unsigned WordsSlot = N / 2;
-  localparam int unsigned WordIdxW  = $clog2(WordsSlot);
-  localparam int unsigned MemAddrW  = SlotW + WordIdxW;  // {slot, word}
-  localparam int unsigned MemDataW  = 2 * CoefW;
+  localparam int unsigned RowsSlot  = N / Lanes;
+  localparam int unsigned RowIdxW   = $clog2(RowsSlot);
+  localparam int unsigned MemAddrW  = SlotW + RowIdxW;  // {slot, row}
+  localparam int unsigned MemDataW  = Lanes * CoefW;
 
   typedef logic [CoefW-1:0]    coef_t;
   typedef logic [SlotW-1:0]    slot_t;
+  typedef logic [RowIdxW-1:0]  row_t;
   typedef logic [MemAddrW-1:0] mem_addr_t;
-  // Poly memory bank address {slot, word / 2}: bank 0 holds even words, bank 1 odd words.
+  typedef logic [MemDataW-1:0] mem_data_t;
+  // The memory has two banks. Row r lives in bank ^r (parity of its index), at
+  // bank address {slot, r[4:1]}. Rows that differ in one bit, which is every
+  // pair an NTT butterfly step reads, are always in different banks.
   localparam int unsigned BankAddrW = MemAddrW - 1;
   typedef logic [BankAddrW-1:0] bank_addr_t;
-  typedef logic [MemDataW-1:0] mem_data_t;
+
+  function automatic logic row_bank(row_t r);
+    return ^r;
+  endfunction
+
+  // Address of row r inside its bank, without the slot.
+  function automatic logic [RowIdxW-2:0] bank_row(row_t r);
+    return r[RowIdxW-1:1];
+  endfunction
+
+  // ---------------------------------------------------------------- Keccak
+  // Keccak-f[1600] rounds per cycle in the sponge core: 1 or 2.
+  localparam int unsigned KecRoundsPerCycle = 2;
 
   // ---------------------------------------------------------------- encoding
   localparam logic [6:0] OpcodeCustom0 = 7'b000_1011;

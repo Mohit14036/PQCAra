@@ -176,10 +176,16 @@ Decaps stay in C (1088 bytes, negligible time).
 
 ## 5. Poly memory
 
-- 32 slots × 256 coefficients × 12 bits, stored as 2 coefficients per 24-bit
-  word: 4096 words × 24 bits = 96 Kib (about three 36-Kb BRAMs).
-- Two banks (even and odd words), each dual-port. The LSU uses one port, the
-  sampler writes two words per cycle, and the poly unit uses all four ports.
+- 32 slots × 256 coefficients × 12 bits = 96 Kib (12 KB). Since Phase 10 the
+  unit of access is a **row**: a vector of eight coefficients (96 bits), so a
+  slot is 32 rows and coefficient c sits in row c/8, lane c%8.
+- Two banks; row r is in bank parity(r) at bank address {slot, r[4:1]}. Rows
+  whose indices differ in one bit, which is every pair an NTT step reads, are
+  always in different banks. Each bank is a true dual-port 512 × 96 RAM.
+- The poly unit drives all four bank ports. Everything else (LSU, samplers,
+  PZERO/PWRC/PRDC) shares one side port, which takes any bank port the poly unit
+  leaves idle in that cycle and tells the requester with a grant signal; this is
+  what lets PLOAD/PSTORE/GENA/NOISE run while the poly unit works.
 - Slot budget for K=3 (A is generated one entry at a time into a temp slot,
   never stored whole):
 
@@ -189,7 +195,10 @@ Decaps stay in C (1088 bytes, negligible time).
 | Encaps | t̂ 3, ŷ 3, e1 3, e2 1, u 3, v 1, μ 1, A-temp 1 → 16 |
 | Decaps (decrypt + re-encrypt) | ŝ 3, u 3, v 1, w 1 + Encaps set → ≤ 24 |
 
-32 slots gives headroom for K=4 (Encaps needs 20) and for double-buffering later.
+32 slots gives headroom for K=4 (Encaps needs 20). Since Phase 10 the driver
+double-buffers the matrix entry (two A slots in turn) and Decrypt's u / s slots,
+so GENA or PLOAD of the next one overlaps NTT/BASEMUL of the current one; the
+highest slot used is 4K+10 (26 for K=4).
 
 ## 6. Units
 
@@ -256,6 +265,7 @@ the listing above is grouped for clarity.
 | 7 ✅ | Per-line coherency (`cbo.clean`/`cbo.inval`) instead of full-cache fences; commit from the CVA6 commit stage; interrupt optional | KAT with interrupts on, fewer cache misses |
 | 8 ✅ | Performance: banked poly memory, faster NTT/poly unit and sampler. Keccak/NTT overlap via slot-busy flags is **not implemented** | all tests and KATs pass, cycles recorded (no cycle target was set) |
 | 9 (in progress) | Synthesis on the lab server (Vivado; Genus for UMC 65 nm) | area, Fmax, power |
+| 10 ✅ | Vector architecture (after VPQC, TCSI 2020): eight butterfly lanes with gather/scatter networks, 8-coefficient row memory, row-wide PLOAD/PSTORE and samplers, two instructions at a time (memory-side unit and poly unit), Keccak 2 rounds/cycle | all tests and KATs pass, cycles and place-and-route results recorded |
 
 ## 10. Open items
 
@@ -421,6 +431,67 @@ Still open: place and route results at 250 and 300 MHz, power, the whole
 CVA6 + co-processor system, the FPGA top-level connection (`ariane_xilinx.sv`
 ties the co-processor's AXI port off), and Genus for UMC 65 nm.
 
+Phase 10 (2026-12-14): vector architecture, modelled on VPQC (Xin et al., IEEE
+TCSI 67(8), 2020), then compared with it.
+
+- Poly memory: rows of eight coefficients, two banks by row parity (Section 5).
+- Poly unit: eight butterfly lanes, one `mlkem_cop_mulmod` each (the same
+  multipliers as before). A gather network forms the lanes' (a, b) pairs from
+  two rows and a scatter network writes them back; three layer types
+  (len >= 8: pairs in different rows; len 4; len 2). One step per cycle, a
+  32-bit row scoreboard stalls a step whose rows still have a write pending.
+  INTT folds 128^-1 into its last layer at two cycles per step. BASEMUL is
+  Karatsuba (4 products per pair), one row per two cycles. PADD/PSUB one row
+  per two cycles.
+- LSU: PLOAD/PSTORE move one row per cycle through eight lanes of
+  decode/decompress or compress/encode; AXI-bound for d >= 8. PLOAD has an
+  unpack and a decompress stage (the single-cycle version missed 250 MHz by
+  1.3 ns).
+- Samplers: GENA and NOISE write whole rows; NOISE makes eight CBD values per
+  cycle. Keccak core: `KecRoundsPerCycle` (package), default 2.
+- Executor: two instructions at a time, one on the memory-side unit (LSU or
+  Keccak, which share the AXI master) and one on the poly unit, when no slot is
+  written by one and used by the other. Simple ops wait for both. The memory's
+  side port takes any bank port the poly unit leaves idle (grant signal).
+- Driver: two matrix slots in turn (KeyGen, Encrypt), two u / s slot pairs in
+  Decrypt, KeyGen stores after the matrix loop.
+
+Unit cycles (unit testbenches): NTT 124, INTT 140, BASEMUL 81, PADD/PSUB 73,
+GENA 146, NOISE 77 (159 / 96 with AXI and memory-port stalls).
+
+KEM operations, `kem_bench` (whole system, second of two runs, checked against
+mlkem_c), CPU cycles (co-processor busy):
+
+| | K=2 | K=3 | K=4 |
+|---|---:|---:|---:|
+| KeyGen | 3,225 (2,434) | 5,013 (3,918) | 7,224 (5,803) |
+| Encaps | 2,985 (2,598) | 4,548 (4,060) | 6,645 (6,019) |
+| Decaps | 5,694 (3,601) | 7,984 (5,378) | 11,091 (7,685) |
+
+VPQC (its Table X, Kyber round 2): Kyber-512 18,556 / 45,886 / 79,989 and
+Kyber-1024 39,689 / 81,569 / 136,475 cycles, i.e. 5.5x to 15x more.
+
+Vivado 2022.2, U250, out of context, place and route at 4 ns:
+
+| | Phase 9 | Phase 10, Keccak 1 round | Phase 10, 2 rounds |
+|---|---:|---:|---:|
+| LUTs | 12,765 | 17,887 | 21,718 |
+| FFs | 6,047 | 7,338 | 7,269 |
+| DSPs | 22 | 40 | 40 |
+| BRAM36 tiles | 4 | 8 | 8 |
+| Fmax | 245.9 MHz | 258.8 MHz | 252.0 MHz |
+| Fmax, 3.333 ns run | not run | 286.0 MHz | 265.5 MHz |
+| Dynamic power at 4 ns (vectorless) | 0.455 W | 0.784 W | 1.811 W |
+
+At 3.333 ns the critical path is the poly unit's op register driving the
+write enables of the poly memory banks.
+
+Regression on the CVA6 system (2026-12-14, final build): phases 1 to 7 pass,
+including the ML-KEM-768 KAT (100 / 100 vectors; vector 0 takes 5,227 /
+4,673 / 8,174 CPU cycles for KeyGen / Encaps / Decaps, Phase 9 took 9,900 /
+10,089 / 16,144). `kem_bench` passes for K = 2, 3, 4.
+The comparison report is `docs/Phase10_vs_VPQC.pdf`.
+
 Unit testbenches (seconds instead of tens of minutes on the SoC):
 `hardware/tb/run_poly.sh` (poly unit + memory, 200 random cases against C)
 and `hardware/tb/run_keccak.sh` (Keccak unit with an AXI memory model that
@@ -434,6 +505,7 @@ scripts/run_test.sh phase2_test           # PLOAD / PSTORE test
 scripts/run_test.sh phase3_test           # Keccak test (~30 min: the C reference is slow on CVA6)
 DEFINES="KAT_RUN=2" scripts/run_test.sh phase6_kat   # 2 KAT vectors (~2 min); all 100 ~30 min
 scripts/regress.sh                        # every test, 3 at a time (JOBS), one line each
+DEFINES="MLKEM_K=2" scripts/run_test.sh kem_bench   # KeyGen/Encaps/Decaps cycles, K = 2, 3 or 4
 ```
 A run passes only if the test prints its own `PASSED` line. The harness line
 `*** SUCCESS ***` alone proves nothing: it is also printed for a killed run.
