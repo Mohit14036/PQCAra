@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1250" viewBox="0 0 1860 1250" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a5fb4"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b4a9b"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b23a2e"/></marker></defs>
+<rect x="0" y="0" width="1860" height="1250" fill="white"/>
+<text x="930.0" y="34" font-size="22" text-anchor="middle" fill="#111" font-weight="bold">ML-KEM-768 on Ara: system architecture (PQC-only build, config/pqc_min.mk: 2 lanes, VLEN = 16384 bits, ELEN = 64 bits)</text>
+<rect x="30" y="90" width="400" height="400" rx="6" fill="#dbe9f6" stroke="#2f6fa8" stroke-width="1.5"/>
+<text x="40" y="110" font-size="14" text-anchor="start" fill="#111" font-weight="bold">CVA6 scalar core (RV64)</text>
+<text x="40" y="128" font-size="12" text-anchor="start" fill="#111">Fetches and issues every instruction of the</text>
+<text x="40" y="144" font-size="12" text-anchor="start" fill="#111">ML-KEM program; runs the scalar parts</text>
+<text x="40" y="160" font-size="12" text-anchor="start" fill="#111">(loops, 34-byte seed set-up, byte copies).</text>
+<text x="40" y="176" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="40" y="192" font-size="12" text-anchor="start" fill="#111">Frontend + I-cache</text>
+<text x="40" y="208" font-size="12" text-anchor="start" fill="#111">Issue / scoreboard</text>
+<text x="40" y="224" font-size="12" text-anchor="start" fill="#111">Integer ALU, multiplier, branch unit</text>
+<text x="40" y="240" font-size="12" text-anchor="start" fill="#111">Load/store unit + write-through D-cache</text>
+<text x="40" y="256" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="40" y="272" font-size="12" text-anchor="start" fill="#111" font-weight="bold">Removed in pqc_min:</text>
+<text x="40" y="288" font-size="12" text-anchor="start" fill="#111">  FPU (F/D), fcsr - not used by the program</text>
+<text x="40" y="304" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="40" y="320" font-size="12" text-anchor="start" fill="#111">Vector and custom-1 instructions are handed</text>
+<text x="40" y="336" font-size="12" text-anchor="start" fill="#111">to Ara through the accelerator port (right).</text>
+<rect x="30" y="640" width="400" height="120" rx="6" fill="#fdf0d5" stroke="#b07d10" stroke-width="1.5"/>
+<text x="40" y="660" font-size="14" text-anchor="start" fill="#111" font-weight="bold">AXI crossbar</text>
+<text x="40" y="678" font-size="12" text-anchor="start" fill="#111">Routes CVA6 (64-bit narrow port) and</text>
+<text x="40" y="694" font-size="12" text-anchor="start" fill="#111">Ara's VLSU (64-bit wide port) to the L2</text>
+<text x="40" y="710" font-size="12" text-anchor="start" fill="#111">memory and to the UART / control registers.</text>
+<rect x="110" y="830" width="240" height="170" rx="6" fill="#fdf0d5" stroke="#b07d10" stroke-width="1.5"/>
+<text x="120" y="850" font-size="14" text-anchor="start" fill="#111" font-weight="bold">L2 memory (SRAM)</text>
+<text x="120" y="868" font-size="12" text-anchor="start" fill="#111">FPGA build:</text>
+<text x="120" y="884" font-size="12" text-anchor="start" fill="#111">32,768 words x 64 bits</text>
+<text x="120" y="900" font-size="12" text-anchor="start" fill="#111">= 2,097,152 bits = 256 KiB</text>
+<text x="120" y="916" font-size="12" text-anchor="start" fill="#111">Program, KAT inputs and</text>
+<text x="120" y="932" font-size="12" text-anchor="start" fill="#111">every ML-KEM object, in the</text>
+<text x="120" y="948" font-size="12" text-anchor="start" fill="#111">lane-replicated layout (p. 3)</text>
+<rect x="30" y="1060" width="190" height="70" rx="6" fill="#fdf0d5" stroke="#b07d10" stroke-width="1.5"/>
+<text x="40" y="1080" font-size="14" text-anchor="start" fill="#111" font-weight="bold">UART</text>
+<text x="40" y="1098" font-size="12" text-anchor="start" fill="#111">APB 32 b: printf</text>
+<rect x="240" y="1060" width="190" height="70" rx="6" fill="#fdf0d5" stroke="#b07d10" stroke-width="1.5"/>
+<text x="250" y="1080" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Control regs</text>
+<text x="250" y="1098" font-size="12" text-anchor="start" fill="#111">exit code, counters</text>
+<path d="M230,490 L230,640" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="240" y="545" font-size="12" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">AXI4 (CVA6 port)</text>
+<text x="240" y="560" font-size="12" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">data 64 b</text>
+<text x="240" y="575" font-size="12" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">addr 64 b</text>
+<path d="M230,760 L230,830" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="240" y="800" font-size="12" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">AXI4 64 b</text>
+<path d="M65,760 L65,1060" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M395,760 L395,1060" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="55" y="910" font-size="11" text-anchor="middle" fill="#111" transform="rotate(-90 55 910)">AXI-Lite / APB  32 b</text>
+<text x="410" y="910" font-size="11" text-anchor="middle" fill="#111" transform="rotate(-90 410 910)">AXI-Lite  32 b</text>
+<path d="M430,160 L590,160" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="437" y="130" font-size="12" text-anchor="start" fill="#111" font-weight="bold">request</text>
+<text x="437" y="178" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">insn     32 b</text>
+<text x="437" y="193" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">rs1      64 b</text>
+<text x="437" y="208" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">rs2      64 b</text>
+<text x="437" y="223" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">frm       3 b</text>
+<text x="437" y="238" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">trans_id, valid</text>
+<path d="M590,330 L430,330" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="437" y="320" font-size="12" text-anchor="start" fill="#111" font-weight="bold">response</text>
+<text x="437" y="348" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">result   64 b</text>
+<text x="437" y="363" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">exception</text>
+<text x="437" y="378" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">fflags    5 b</text>
+<text x="437" y="393" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">ld/st done</text>
+<rect x="560" y="70" width="1270" height="1160" rx="6" fill="#f7f7f7" stroke="#555555" stroke-width="2.5"/>
+<text x="580" y="98" font-size="18" text-anchor="start" fill="#111" font-weight="bold">Ara vector processor (RVV 1.0) with one PQC unit in every lane</text>
+<rect x="590" y="120" width="330" height="240" rx="6" fill="#e8e3f3" stroke="#5b4a9b" stroke-width="1.5"/>
+<text x="600" y="140" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Dispatcher</text>
+<text x="600" y="158" font-size="12" text-anchor="start" fill="#111">Decodes RVV instructions (vsetvli,</text>
+<text x="600" y="174" font-size="12" text-anchor="start" fill="#111">vle64.v, vse64.v) and the custom-1</text>
+<text x="600" y="190" font-size="12" text-anchor="start" fill="#111">VPQC instruction:</text>
+<text x="600" y="206" font-size="12" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">opcode 0x2B, funct3 = 0</text>
+<text x="600" y="222" font-size="12" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">funct7 = op index 0..28</text>
+<text x="600" y="238" font-size="12" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">rs2/rs1/rd = vs2/vs1/vd (5 b each)</text>
+<text x="600" y="254" font-size="12" text-anchor="start" fill="#111">Holds vl, vtype; checks legality</text>
+<text x="600" y="270" font-size="12" text-anchor="start" fill="#111">(pqc_min: anything else traps).</text>
+<rect x="590" y="420" width="330" height="140" rx="6" fill="#e8e3f3" stroke="#5b4a9b" stroke-width="1.5"/>
+<text x="600" y="440" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Main sequencer</text>
+<text x="600" y="458" font-size="12" text-anchor="start" fill="#111">Tracks read/write hazards between</text>
+<text x="600" y="474" font-size="12" text-anchor="start" fill="#111">vector instructions (chaining),</text>
+<text x="600" y="490" font-size="12" text-anchor="start" fill="#111">issues each instruction to the lanes</text>
+<text x="600" y="506" font-size="12" text-anchor="start" fill="#111">and the VLSU, collects 'done'.</text>
+<rect x="590" y="640" width="330" height="230" rx="6" fill="#e8e3f3" stroke="#5b4a9b" stroke-width="1.5"/>
+<text x="600" y="660" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Vector load/store unit (VLSU)</text>
+<text x="600" y="678" font-size="12" text-anchor="start" fill="#111">addrgen: base + stride / index</text>
+<text x="600" y="694" font-size="12" text-anchor="start" fill="#111">vldu: AXI read data -&gt; lanes</text>
+<text x="600" y="710" font-size="12" text-anchor="start" fill="#111">vstu: lanes -&gt; AXI write data</text>
+<text x="600" y="726" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="600" y="742" font-size="12" text-anchor="start" fill="#111">Lane interface: 64 b per lane.</text>
+<text x="600" y="758" font-size="12" text-anchor="start" fill="#111">AXI port: 64 b per cycle in total,</text>
+<text x="600" y="774" font-size="12" text-anchor="start" fill="#111">so vle64.v / vse64.v move one</text>
+<text x="600" y="790" font-size="12" text-anchor="start" fill="#111">64-bit element per cycle,</text>
+<text x="600" y="806" font-size="12" text-anchor="start" fill="#111">alternating between the lanes.</text>
+<rect x="590" y="930" width="155" height="100" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="600" y="950" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Slide unit</text>
+<text x="600" y="968" font-size="11" text-anchor="start" fill="#111">removed</text>
+<text x="600" y="983" font-size="11" text-anchor="start" fill="#111">(no slides,</text>
+<text x="600" y="998" font-size="11" text-anchor="start" fill="#111">no re-layout)</text>
+<rect x="765" y="930" width="155" height="100" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="775" y="950" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Mask unit</text>
+<text x="775" y="968" font-size="11" text-anchor="start" fill="#111">removed</text>
+<text x="775" y="983" font-size="11" text-anchor="start" fill="#111">(no masked</text>
+<text x="775" y="998" font-size="11" text-anchor="start" fill="#111">instructions)</text>
+<path d="M755,360 L755,420" fill="none" stroke="#5b4a9b" stroke-width="2" marker-end="url(#ap)"/>
+<text x="765" y="380" font-size="11" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">ara_req: op 8 b,</text>
+<text x="765" y="394" font-size="11" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">vs1/vs2/vd 5 b,</text>
+<text x="765" y="408" font-size="11" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">vl, vtype, eew</text>
+<path d="M755,560 L755,640" fill="none" stroke="#5b4a9b" stroke-width="2" marker-end="url(#ap)" marker-start="url(#ap)"/>
+<text x="765" y="605" font-size="11" text-anchor="start" fill="#000" font-family="DejaVu Sans Mono, Consolas, monospace">pe_req / done</text>
+<path d="M590,750 L430,750" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="437" y="775" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">AXI4 wide port</text>
+<text x="437" y="790" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">data 64 b</text>
+<text x="437" y="805" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">(= 32 x NrLanes)</text>
+<text x="437" y="820" font-size="11" text-anchor="start" fill="#111" font-family="DejaVu Sans Mono, Consolas, monospace">addr 64 b</text>
+<path d="M920,490 L945,490" fill="none" stroke="#5b4a9b" stroke-width="2"/>
+<path d="M945,210 L945,770" fill="none" stroke="#5b4a9b" stroke-width="2"/>
+<path d="M945,210 L1005,210" fill="none" stroke="#5b4a9b" stroke-width="2" marker-end="url(#ap)" marker-start="url(#ap)"/>
+<path d="M945,770 L1005,770" fill="none" stroke="#5b4a9b" stroke-width="2" marker-end="url(#ap)" marker-start="url(#ap)"/>
+<text x="937" y="380" font-size="11" text-anchor="middle" fill="#5b4a9b" transform="rotate(-90 937 380)">pe_req (instruction) / done</text>
+<path d="M920,820 L970,820" fill="none" stroke="#1a5fb4" stroke-width="3"/>
+<path d="M970,560 L970,1090" fill="none" stroke="#1a5fb4" stroke-width="3"/>
+<path d="M970,560 L1005,560" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M970,1090 L1005,1090" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<text x="962" y="665" font-size="11" text-anchor="middle" fill="#1a5fb4" transform="rotate(-90 962 665)">load/store data 64 b/lane</text>
+<rect x="990" y="120" width="820" height="500" rx="6" fill="#eef6ee" stroke="#3c7d3c" stroke-width="2"/>
+<text x="1005" y="146" font-size="17" text-anchor="start" fill="#111" font-weight="bold">Lane 0</text>
+<text x="1075" y="146" font-size="13" text-anchor="start" fill="#111" font-style="italic">(holds vector elements e with e mod 2 = 0)</text>
+<rect x="1005" y="165" width="230" height="90" rx="6" fill="#fff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="185" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Lane sequencer</text>
+<text x="1015" y="203" font-size="11" text-anchor="start" fill="#111">turns each vector</text>
+<text x="1015" y="218" font-size="11" text-anchor="start" fill="#111">instruction into operand</text>
+<text x="1015" y="233" font-size="11" text-anchor="start" fill="#111">requests for this lane</text>
+<rect x="1005" y="275" width="230" height="205" rx="6" fill="#ffffff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="295" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Vector register file</text>
+<text x="1015" y="313" font-size="11" text-anchor="start" fill="#111">32 registers x 16384 b / 2 lanes</text>
+<text x="1015" y="328" font-size="11" text-anchor="start" fill="#111">= 262,144 bits = 32 KiB</text>
+<text x="1015" y="343" font-size="11" text-anchor="start" fill="#111">8 banks x 64 bits</text>
+<text x="1015" y="358" font-size="11" text-anchor="start" fill="#111"></text>
+<text x="1015" y="373" font-size="11" text-anchor="start" fill="#111">VPQC uses LMUL = 8 groups:</text>
+<text x="1015" y="388" font-size="11" text-anchor="start" fill="#111">v8  = source A (vs2)</text>
+<text x="1015" y="403" font-size="11" text-anchor="start" fill="#111">v16 = source B (vs1)</text>
+<text x="1015" y="418" font-size="11" text-anchor="start" fill="#111">v24 = destination (vd)</text>
+<rect x="1005" y="500" width="230" height="100" rx="6" fill="#fff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="520" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Operand requester</text>
+<text x="1015" y="538" font-size="11" text-anchor="start" fill="#111">reads VRF banks, fills the</text>
+<text x="1015" y="553" font-size="11" text-anchor="start" fill="#111">operand queues; arbitrates</text>
+<text x="1015" y="568" font-size="11" text-anchor="start" fill="#111">VRF write-back</text>
+<rect x="1330" y="165" width="460" height="300" rx="6" fill="#fde3e1" stroke="#b23a2e" stroke-width="2.5"/>
+<text x="1340" y="185" font-size="14" text-anchor="start" fill="#111" font-weight="bold">PQC unit (vfu_pqc)  -  see page 2</text>
+<text x="1340" y="203" font-size="12" text-anchor="start" fill="#111">Executes the 29 VPQC_* operations:</text>
+<text x="1340" y="219" font-size="12" text-anchor="start" fill="#111">SHA3-256/512, SHAKE128/256 (6 sponges),</text>
+<text x="1340" y="235" font-size="12" text-anchor="start" fill="#111">CBD eta=2, rejection sampling, NTT,</text>
+<text x="1340" y="251" font-size="12" text-anchor="start" fill="#111">inverse NTT, base multiply-accumulate,</text>
+<text x="1340" y="267" font-size="12" text-anchor="start" fill="#111">reduce / tomont / add / sub,</text>
+<text x="1340" y="283" font-size="12" text-anchor="start" fill="#111">(de)serialise, (de)compress, msg &lt;-&gt; poly,</text>
+<text x="1340" y="299" font-size="12" text-anchor="start" fill="#111">ct compare, constant-time select.</text>
+<text x="1340" y="315" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="1340" y="331" font-size="12" text-anchor="start" fill="#111">Gathers n_in 64-bit words, runs one block,</text>
+<text x="1340" y="347" font-size="12" text-anchor="start" fill="#111">scatters n_out words (n = 1..192 words).</text>
+<text x="1340" y="363" font-size="12" text-anchor="start" fill="#111">Area per unit (Vivado synth): ~281k LUTs</text>
+<rect x="1330" y="490" width="215" height="110" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="1340" y="510" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Vector ALU</text>
+<text x="1340" y="528" font-size="11" text-anchor="start" fill="#111">removed in pqc_min</text>
+<text x="1340" y="543" font-size="11" text-anchor="start" fill="#111">(no integer vector</text>
+<text x="1340" y="558" font-size="11" text-anchor="start" fill="#111"> arithmetic used)</text>
+<rect x="1575" y="490" width="215" height="110" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="1585" y="510" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Mul / div / FPU</text>
+<text x="1585" y="528" font-size="11" text-anchor="start" fill="#111">removed in pqc_min</text>
+<text x="1585" y="543" font-size="11" text-anchor="start" fill="#111">(no multiply, divide</text>
+<text x="1585" y="558" font-size="11" text-anchor="start" fill="#111"> or floating point)</text>
+<path d="M1235,370 L1330,370" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="1240" y="325" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">PqcA 64 b</text>
+<text x="1240" y="340" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">PqcB 64 b</text>
+<text x="1240" y="358" font-size="10" text-anchor="start" fill="#1a5fb4">per cycle</text>
+<path d="M1330,430 L1235,430" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="1240" y="446" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">64 b data</text>
+<text x="1240" y="461" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">+ 8 b byte-en</text>
+<text x="1240" y="476" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">+ VRF addr</text>
+<path d="M1120,500 L1120,480" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M1120,255 L1120,275" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<rect x="990" y="640" width="820" height="500" rx="6" fill="#eef6ee" stroke="#3c7d3c" stroke-width="2"/>
+<text x="1005" y="666" font-size="17" text-anchor="start" fill="#111" font-weight="bold">Lane 1</text>
+<text x="1075" y="666" font-size="13" text-anchor="start" fill="#111" font-style="italic">(holds vector elements e with e mod 2 = 1)</text>
+<rect x="1005" y="685" width="230" height="90" rx="6" fill="#fff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="705" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Lane sequencer</text>
+<text x="1015" y="723" font-size="11" text-anchor="start" fill="#111">turns each vector</text>
+<text x="1015" y="738" font-size="11" text-anchor="start" fill="#111">instruction into operand</text>
+<text x="1015" y="753" font-size="11" text-anchor="start" fill="#111">requests for this lane</text>
+<rect x="1005" y="795" width="230" height="205" rx="6" fill="#ffffff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="815" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Vector register file</text>
+<text x="1015" y="833" font-size="11" text-anchor="start" fill="#111">32 registers x 16384 b / 2 lanes</text>
+<text x="1015" y="848" font-size="11" text-anchor="start" fill="#111">= 262,144 bits = 32 KiB</text>
+<text x="1015" y="863" font-size="11" text-anchor="start" fill="#111">8 banks x 64 bits</text>
+<text x="1015" y="878" font-size="11" text-anchor="start" fill="#111"></text>
+<text x="1015" y="893" font-size="11" text-anchor="start" fill="#111">VPQC uses LMUL = 8 groups:</text>
+<text x="1015" y="908" font-size="11" text-anchor="start" fill="#111">v8  = source A (vs2)</text>
+<text x="1015" y="923" font-size="11" text-anchor="start" fill="#111">v16 = source B (vs1)</text>
+<text x="1015" y="938" font-size="11" text-anchor="start" fill="#111">v24 = destination (vd)</text>
+<rect x="1005" y="1020" width="230" height="100" rx="6" fill="#fff" stroke="#3c7d3c" stroke-width="1.5"/>
+<text x="1015" y="1040" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Operand requester</text>
+<text x="1015" y="1058" font-size="11" text-anchor="start" fill="#111">reads VRF banks, fills the</text>
+<text x="1015" y="1073" font-size="11" text-anchor="start" fill="#111">operand queues; arbitrates</text>
+<text x="1015" y="1088" font-size="11" text-anchor="start" fill="#111">VRF write-back</text>
+<rect x="1330" y="685" width="460" height="300" rx="6" fill="#fde3e1" stroke="#b23a2e" stroke-width="2.5"/>
+<text x="1340" y="705" font-size="14" text-anchor="start" fill="#111" font-weight="bold">PQC unit (vfu_pqc)  -  see page 2</text>
+<text x="1340" y="723" font-size="12" text-anchor="start" fill="#111">Executes the 29 VPQC_* operations:</text>
+<text x="1340" y="739" font-size="12" text-anchor="start" fill="#111">SHA3-256/512, SHAKE128/256 (6 sponges),</text>
+<text x="1340" y="755" font-size="12" text-anchor="start" fill="#111">CBD eta=2, rejection sampling, NTT,</text>
+<text x="1340" y="771" font-size="12" text-anchor="start" fill="#111">inverse NTT, base multiply-accumulate,</text>
+<text x="1340" y="787" font-size="12" text-anchor="start" fill="#111">reduce / tomont / add / sub,</text>
+<text x="1340" y="803" font-size="12" text-anchor="start" fill="#111">(de)serialise, (de)compress, msg &lt;-&gt; poly,</text>
+<text x="1340" y="819" font-size="12" text-anchor="start" fill="#111">ct compare, constant-time select.</text>
+<text x="1340" y="835" font-size="12" text-anchor="start" fill="#111"></text>
+<text x="1340" y="851" font-size="12" text-anchor="start" fill="#111">Gathers n_in 64-bit words, runs one block,</text>
+<text x="1340" y="867" font-size="12" text-anchor="start" fill="#111">scatters n_out words (n = 1..192 words).</text>
+<text x="1340" y="883" font-size="12" text-anchor="start" fill="#111">Area per unit (Vivado synth): ~281k LUTs</text>
+<rect x="1330" y="1010" width="215" height="110" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="1340" y="1030" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Vector ALU</text>
+<text x="1340" y="1048" font-size="11" text-anchor="start" fill="#111">removed in pqc_min</text>
+<text x="1340" y="1063" font-size="11" text-anchor="start" fill="#111">(no integer vector</text>
+<text x="1340" y="1078" font-size="11" text-anchor="start" fill="#111"> arithmetic used)</text>
+<rect x="1575" y="1010" width="215" height="110" rx="6" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="7,5"/>
+<text x="1585" y="1030" font-size="14" text-anchor="start" fill="#111" font-weight="bold">Mul / div / FPU</text>
+<text x="1585" y="1048" font-size="11" text-anchor="start" fill="#111">removed in pqc_min</text>
+<text x="1585" y="1063" font-size="11" text-anchor="start" fill="#111">(no multiply, divide</text>
+<text x="1585" y="1078" font-size="11" text-anchor="start" fill="#111"> or floating point)</text>
+<path d="M1235,890 L1330,890" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="1240" y="845" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">PqcA 64 b</text>
+<text x="1240" y="860" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">PqcB 64 b</text>
+<text x="1240" y="878" font-size="10" text-anchor="start" fill="#1a5fb4">per cycle</text>
+<path d="M1330,950 L1235,950" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="1240" y="966" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">64 b data</text>
+<text x="1240" y="981" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">+ 8 b byte-en</text>
+<text x="1240" y="996" font-size="11" text-anchor="start" fill="#1a5fb4" font-family="DejaVu Sans Mono, Consolas, monospace">+ VRF addr</text>
+<path d="M1120,1020 L1120,1000" fill="none" stroke="#1a5fb4" stroke-width="2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M1120,775 L1120,795" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="1150" width="500" height="80" rx="6" fill="#fff" stroke="#999" stroke-width="1"/>
+<text x="40" y="1170" font-size="13" text-anchor="start" fill="#111" font-weight="bold">Legend</text>
+<path d="M45,1190 L85,1190" fill="none" stroke="#1a5fb4" stroke-width="2.5"/>
+<text x="95" y="1195" font-size="12" text-anchor="start" fill="#111">vector data path (bits per cycle)</text>
+<path d="M45,1215 L85,1215" fill="none" stroke="#5b4a9b" stroke-width="2"/>
+<text x="95" y="1220" font-size="12" text-anchor="start" fill="#111">control (instruction issue / completion)</text>
+<rect x="330" y="1180" width="40" height="20" rx="3" fill="#f2f2f2" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="378" y="1195" font-size="12" text-anchor="start" fill="#111">removed in pqc_min</text>
+</svg>
