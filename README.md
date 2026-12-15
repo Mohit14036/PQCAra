@@ -31,6 +31,7 @@ Full specification, measured cycles and status: [mlkem_cop/docs/SPEC.md](mlkem_c
 | [docs/reports/Phase10_Implementation_vs_Papers.pdf](mlkem_cop/docs/reports/Phase10_Implementation_vs_Papers.pdf) | implementation results compared with published designs |
 | [docs/reports/Phase10_vs_VPQC.pdf](mlkem_cop/docs/reports/Phase10_vs_VPQC.pdf) | design comparison with VPQC |
 | [docs/reports/Ara_vs_CoProcessor.pdf](mlkem_cop/docs/reports/Ara_vs_CoProcessor.pdf) | the co-processor against the Ara vector unit of `main` |
+| [docs/simulation_screenshots](mlkem_cop/docs/simulation_screenshots) | GTKWave views of an ML-KEM-768 Encaps on the SoC (NTT, Keccak, samplers, LSU, dual issue) and terminal runs of the tests (100/100 KATs, KEM benchmark, unit testbenches) |
 | [docs/vivado_screenshots](mlkem_cop/docs/vivado_screenshots) | Vivado GUI views of the implemented designs (placement, timing, utilization, power) |
 
 ## Layout

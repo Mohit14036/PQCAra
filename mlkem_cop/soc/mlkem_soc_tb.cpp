@@ -1,12 +1,13 @@
 // Verilator driver of the ML-KEM SoC (mlkem_soc_top): clock, reset, and an
-// optional SAIF switching-activity window for Vivado's report_power.
+// optional trace window: SAIF switching activity for Vivado's report_power, or
+// an FST waveform when the model is built with WAVE=1 (build_soc_model.sh).
 // The program comes preloaded in the SoC memory (InitFile); the UART output is
 // printed by the RTL. The run ends when the program writes tohost ($finish in
 // mlkem_soc_top) or after MAX_CYCLES.
 //
 // Environment:
 //   MAX_CYCLES      cycle limit (default 5,000,000)
-//   SAIF_FILE       SAIF output (none without it)
+//   SAIF_FILE       trace output (none without it): SAIF, or FST in a WAVE=1 model
 //   SAIF_START      first cycle of the window, counted from the release of reset
 //                   (the cycle count rdcycle returns, give or take the reset
 //                   synchroniser)
@@ -20,7 +21,13 @@
 #include <cstdint>
 #include <memory>
 #include "verilated.h"
+#ifdef WAVE_FST
+#include "verilated_fst_c.h"
+typedef VerilatedFstC TraceT;
+#else
 #include "verilated_saif_c.h"
+typedef VerilatedSaifC TraceT;
+#endif
 #include "Vmlkem_soc_top.h"
 
 static uint64_t env_u64(const char* name, uint64_t dflt) {
@@ -44,10 +51,10 @@ int main(int argc, char** argv) {
   for (int p = ctx->timeprecision(); p > -12; p--) unit_ps *= 10;
   const uint64_t ticks = period_ps / unit_ps;
 
-  std::unique_ptr<VerilatedSaifC> saif;
+  std::unique_ptr<TraceT> saif;
   if (saif_file) {
     ctx->traceEverOn(true);
-    saif.reset(new VerilatedSaifC);
+    saif.reset(new TraceT);
     top->trace(saif.get(), 99);
     fprintf(stderr, "[tb] SAIF cycles %llu..%llu -> %s, period %llu ps\n",
             (unsigned long long)w_start, (unsigned long long)w_end, saif_file,

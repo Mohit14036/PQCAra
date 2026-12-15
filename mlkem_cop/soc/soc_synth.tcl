@@ -57,7 +57,12 @@ if {$flow eq "explore"} {
   phys_opt_design -directive AggressiveExplore
 } else {
   opt_design
-  if {$flow eq "power"} { power_opt_design }
+  if {$flow eq "power"} {
+    # The default fan-in/fan-out limit makes power_opt_design give up on this
+    # design ("Too many TFIs and TFOs") and Vivado 2022.2 then crashes.
+    set_param pwropt.maxFaninFanoutToNetRatio 100000
+    power_opt_design
+  }
   place_design
   phys_opt_design
   route_design
