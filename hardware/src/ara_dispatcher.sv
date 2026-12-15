@@ -370,6 +370,25 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
 
   elen_t vfmvfs_result;
 
+  // Note: element-width / LMUL steps are written as 3-bit arithmetic on the
+  // enum value (vew_e and vlmul_e list all eight codes in numeric order, so
+  // +1 / -1 modulo 8 is exactly .next() / .prev()); Vivado 2022.2's
+  // elaborator crashes on the enum methods.
+
+  // VPQC_* decoding (custom-1 opcode): operation index range and which
+  // operations read a second source register (vs1). Index order = the order of
+  // the VPQC_* entries in ara_op_e. Kept as plain constants (no enum
+  // arithmetic or function calls inside the decoder).
+  localparam logic [7:0]  PqcFirstOp = VPQC_MONTMUL;
+  localparam logic [7:0]  PqcLastIdx = VPQC_CMOV - VPQC_MONTMUL;
+  localparam logic [31:0] PqcUsesVs1 = (32'd1 << (VPQC_MONTMUL     - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_POLYMUL     - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_PADD        - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_PSUB        - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_BASEMUL_ACC - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_CTVERIFY    - VPQC_MONTMUL)) |
+                                       (32'd1 << (VPQC_CMOV        - VPQC_MONTMUL));
+
   always_comb begin: p_decoder
     // Default values
     csr_vstart_d     = csr_vstart_q;
@@ -865,14 +884,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101100: begin
                     ara_req.op             = ara_pkg::VNSRL;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -883,14 +902,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101101: begin
                     ara_req.op             = ara_pkg::VNSRA;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -900,19 +919,19 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   end
                   6'b101110: begin
                     ara_req.op = ara_pkg::VNCLIPU;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   6'b101111: begin
                     ara_req.op = ara_pkg::VNCLIP;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   // Reductions encode in cvt_resize the neutral value bits
                   // CVT_WIDE is 2'b00 (hack to save wires)
                   6'b110000: begin
                     ara_req.op = ara_pkg::VWREDSUMU;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.eew_vs1        = csr_vtype_q.vsew.next();
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs1        = vew_e'(csr_vtype_q.vsew + 3'd1);
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueReductionZExt;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -920,8 +939,8 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110001: begin
                     ara_req.op = ara_pkg::VWREDSUM;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.eew_vs1        = csr_vtype_q.vsew.next();
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs1        = vew_e'(csr_vtype_q.vsew + 3'd1);
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueReductionZExt;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1134,14 +1153,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101100: begin
                     ara_req.op             = ara_pkg::VNSRL;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -1152,14 +1171,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101101: begin
                     ara_req.op             = ara_pkg::VNSRA;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -1169,11 +1188,11 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   end
                   6'b101110: begin
                     ara_req.op = ara_pkg::VNCLIPU;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   6'b101111: begin
                     ara_req.op = ara_pkg::VNCLIP;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   default: illegal_insn = 1'b1;
                 endcase
@@ -1373,14 +1392,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101100: begin
                     ara_req.op             = ara_pkg::VNSRL;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -1391,14 +1410,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b101101: begin
                     ara_req.op             = ara_pkg::VNSRA;
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
 
                     // Check whether the EEW is not too wide.
                     if (int'(csr_vtype_q.vsew) > int'(EW32)) illegal_insn = 1'b1;
 
                     // Check whether we can access vs2
-                    unique case (ara_req.emul.next())
+                    unique case (vlmul_e'(ara_req.emul + 3'd1))
                       LMUL_2: if ((insn.varith_type.rs2 & 5'b00001) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_4: if ((insn.varith_type.rs2 & 5'b00011) != 5'b00000) illegal_insn = 1'b1;
                       LMUL_8: if ((insn.varith_type.rs2 & 5'b00111) != 5'b00000) illegal_insn = 1'b1;
@@ -1408,11 +1427,11 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   end
                   6'b101110: begin
                     ara_req.op = ara_pkg::VNCLIPU;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   6'b101111: begin
                     ara_req.op = ara_pkg::VNCLIP;
-                    ara_req.eew_vs2 = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2 = vew_e'(csr_vtype_q.vsew + 3'd1);
                   end
                   default: illegal_insn = 1'b1;
                 endcase
@@ -1706,7 +1725,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       end
                       5'b00110: begin // VZEXT.VF2
                         ara_req.conversion_vs2 = OpQueueConversionZExt2;
-                        ara_req.eew_vs2        = csr_vtype_q.vsew.prev();
+                        ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew - 3'd1);
                         ara_req.cvt_resize     = CVT_WIDE;
                         ara_req.emul           = csr_vtype_q.vlmul;
                         lmul_vs2               = prev_lmul(csr_vtype_q.vlmul);
@@ -1717,7 +1736,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       end
                       5'b00111: begin // VSEXT.VF2
                         ara_req.conversion_vs2 = OpQueueConversionSExt2;
-                        ara_req.eew_vs2        = csr_vtype_q.vsew.prev();
+                        ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew - 3'd1);
                         ara_req.cvt_resize     = CVT_WIDE;
                         ara_req.emul           = csr_vtype_q.vlmul;
                         lmul_vs2               = prev_lmul(csr_vtype_q.vlmul);
@@ -1764,7 +1783,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110000: begin // VWADDU
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1772,7 +1791,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110001: begin // VWADD
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1780,7 +1799,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110010: begin // VWSUBU
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1788,7 +1807,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110011: begin // VWSUB
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1797,42 +1816,42 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110101: begin // VWADD.W
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110110: begin // VWSUBU.W
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110111: begin // VWSUB.W
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111000: begin // VWMULU
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1840,7 +1859,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b111010: begin // VWMULSU
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1848,7 +1867,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b111011: begin // VWMUL
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -1857,30 +1876,30 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111101: begin // VWMACC
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111111: begin // VWMACCSU
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   default: illegal_insn = 1'b1;
@@ -1996,7 +2015,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110000: begin // VWADDU
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2004,7 +2023,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110001: begin // VWADD
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2012,7 +2031,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110010: begin // VWSUBU
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2020,7 +2039,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b110011: begin // VWSUB
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2029,42 +2048,42 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110101: begin // VWADD.W
                     ara_req.op             = ara_pkg::VADD;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110110: begin // VWSUBU.W
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b110111: begin // VWSUB.W
                     ara_req.op             = ara_pkg::VSUB;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                     lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
-                    ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                    ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111000: begin // VWMULU
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2072,7 +2091,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b111010: begin // VWMULSU
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2080,7 +2099,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                   6'b111011: begin // VWMUL
                     ara_req.op             = ara_pkg::VMUL;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
                     ara_req.cvt_resize     = CVT_WIDE;
@@ -2089,40 +2108,40 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111101: begin // VWMACC
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111110: begin // VWMACCUS
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionZExt2;
                     ara_req.conversion_vs2 = OpQueueConversionSExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   6'b111111: begin // VWMACCSU
                     ara_req.op             = ara_pkg::VMACC;
                     ara_req.use_vd_op      = 1'b1;
                     ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                    ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                    ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.conversion_vs1 = OpQueueConversionSExt2;
                     ara_req.conversion_vs2 = OpQueueConversionZExt2;
-                    ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                    ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     ara_req.cvt_resize     = CVT_WIDE;
                   end
                   default: illegal_insn = 1'b1;
@@ -2299,90 +2318,90 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                           ara_req.op             = VFCVTXUF;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01001: begin // Widening VFCVTXF
                           ara_req.op             = VFCVTXF;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01010: begin // Widening VFCVTFXU
                           ara_req.op             = VFCVTFXU;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01011: begin // Widening VFCVTFX
                           ara_req.op             = VFCVTFX;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01100: begin // Widening VFCVTFF
                           ara_req.op             = VFCVTFF;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01110: begin // Widening VFCVTRTZXUF
                           ara_req.op             = VFCVTRTZXUF;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b01111: begin // Widening VFCVTRTZXF
                           ara_req.op             = VFCVTRTZXF;
                           ara_req.cvt_resize     = CVT_WIDE;
                           ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                          ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                          ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                           ara_req.conversion_vs2 = OpQueueAdjustFPCvt;
                         end
                         5'b10000: begin // Narrowing VFCVTXUF
                           ara_req.op             = VFCVTXUF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10001: begin // Narrowing VFCVTXF
                           ara_req.op             = VFCVTXF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10010: begin // Narrowing VFCVTFXU
                           ara_req.op             = VFCVTFXU;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10011: begin // Narrowing VFCVTFX
                           ara_req.op             = VFCVTFX;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10100: begin // Narrowing VFCVTFF
                           ara_req.op             = VFCVTFF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10101: begin // Narrowing VFNCVTRODFF
                           ara_req.op             = VFNCVTRODFF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10110: begin // Narrowing VFCVTRTZXUF
                           ara_req.op             = VFCVTRTZXUF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         5'b10111: begin // Narrowing VFCVTRTZXF
                           ara_req.op             = VFCVTRTZXF;
                           ara_req.cvt_resize     = CVT_NARROW;
-                          ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                          ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                         end
                         default: begin
                           // Trigger an error
@@ -2449,7 +2468,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFADD;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                     end
@@ -2457,17 +2476,17 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFWREDUSUM;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueReductionZExt;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vs1        = csr_vtype_q.vsew.next();
+                      ara_req.eew_vs1        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.cvt_resize     = resize_e'(2'b00);
                     end
                     6'b110010: begin // VFWSUB
                       ara_req.op             = ara_pkg::VFSUB;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                     end
@@ -2475,10 +2494,10 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFWREDOSUM;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueReductionZExt;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vs1        = csr_vtype_q.vsew.next();
+                      ara_req.eew_vs1        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.cvt_resize     = resize_e'(2'b00);
                     end
                     6'b110100: begin // VFWADD.W
@@ -2486,8 +2505,8 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                       lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
-                      ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
+                      ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                     end
                     6'b110110: begin // VFWSUB.W
@@ -2495,14 +2514,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                       lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
-                      ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
+                      ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                     end
                     6'b111000: begin // VFWMUL
                       ara_req.op             = ara_pkg::VFMUL;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                     end
@@ -2510,37 +2529,37 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFMACC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111101: begin // VFWNMACC
                       ara_req.op             = ara_pkg::VFNMACC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111110: begin // VFWMSAC
                       ara_req.op             = ara_pkg::VFMSAC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111111: begin // VFWNMSAC
                       ara_req.op             = ara_pkg::VFNMSAC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs1 = OpQueueConversionWideFP2;
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     default: illegal_insn = 1'b1;
                   endcase
@@ -2757,7 +2776,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFADD;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
                     end
@@ -2765,7 +2784,7 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFSUB;
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
                     end
@@ -2774,8 +2793,8 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                       lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
-                      ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
+                      ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.wide_fp_imm    = 1'b1;
                     end
                     6'b110110: begin // VFWSUB.W
@@ -2783,14 +2802,14 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.swap_vs2_vd_op = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
                       lmul_vs2                 = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
-                      ara_req.eew_vs2        = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
+                      ara_req.eew_vs2        = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.wide_fp_imm    = 1'b1;
                     end
                     6'b111000: begin // VFWMUL
                       ara_req.op             = ara_pkg::VFMUL;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
                     end
@@ -2798,37 +2817,37 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
                       ara_req.op             = ara_pkg::VFMACC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111101: begin // VFWNMACC
                       ara_req.op             = ara_pkg::VFNMACC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111110: begin // VFWMSAC
                       ara_req.op             = ara_pkg::VFMSAC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     6'b111111: begin // VFWNMSAC
                       ara_req.op             = ara_pkg::VFNMSAC;
                       ara_req.use_vd_op      = 1'b1;
                       ara_req.emul           = next_lmul(csr_vtype_q.vlmul);
-                      ara_req.vtype.vsew     = csr_vtype_q.vsew.next();
+                      ara_req.vtype.vsew     = vew_e'(csr_vtype_q.vsew + 3'd1);
                       ara_req.conversion_vs2 = OpQueueConversionWideFP2;
                       ara_req.wide_fp_imm    = 1'b1;
-                      ara_req.eew_vd_op      = csr_vtype_q.vsew.next();
+                      ara_req.eew_vd_op      = vew_e'(csr_vtype_q.vsew + 3'd1);
                     end
                     default: illegal_insn = 1'b1;
                   endcase
@@ -3378,15 +3397,15 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
             // Responds in the same cycle as the other vector arithmetic instructions
             acc_resp_o.resp_valid = 1'b1;
 
-            if (insn.varith_type.func3 != 3'b000 ||
-                {1'b0, insn.instr[31:25]} > 8'(VPQC_CMOV - VPQC_MONTMUL)) begin
+            if (insn.varith_type.func3 != 3'b000 || {1'b0, insn.instr[31:25]} > PqcLastIdx) begin
               illegal_insn = 1'b1;
             end else begin
-              ara_req.op        = ara_op_e'(int'(VPQC_MONTMUL) + int'(insn.instr[31:25]));
+              // funct7 is the index of the operation from VPQC_MONTMUL on
+              ara_req.op        = ara_op_e'(PqcFirstOp + {1'b0, insn.instr[31:25]});
               ara_req.vs2       = insn.varith_type.rs2;
               ara_req.use_vs2   = 1'b1;
               ara_req.vs1       = insn.varith_type.rs1;
-              ara_req.use_vs1   = pqc_uses_vs1(ara_req.op);
+              ara_req.use_vs1   = PqcUsesVs1[insn.instr[29:25]];
               ara_req.vd        = insn.varith_type.rd;
               ara_req.use_vd    = 1'b1;
               ara_req.vm        = 1'b1;
@@ -3652,6 +3671,13 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
       if (ara_req_valid && (ara_req.op inside {VFREC7, VFRSQRT7}) && (FPExtSupport == FPExtSupportDisable))
         illegal_insn = 1'b1;
 
+`ifdef PQC_MINIMAL
+      // PQC-only build: only the vector load/store unit and the PQC unit
+      // exist, so every other vector instruction is illegal.
+      if (ara_req_valid && !(ara_req.op inside {[VLE:VSXE], [VPQC_MONTMUL:VPQC_CMOV]}))
+        illegal_insn = 1'b1;
+`endif
+
       // Raise an illegal instruction exception
       if ( illegal_insn || illegal_insn_load || illegal_insn_store ) begin
         ara_req_valid            = 1'b0;
@@ -3706,6 +3732,20 @@ module ara_dispatcher import ara_pkg::*; import rvv_pkg::*; #(
           default:;
         endcase
       end
+
+`ifdef PQC_MINIMAL
+      // PQC-only build: there is no slide unit to re-lay-out a register whose
+      // element width changes, so such an instruction traps instead.
+      if (|reshuffle_req_d) begin
+        reshuffle_req_d            = '0;
+        ara_req_valid              = 1'b0;
+        acc_resp_o.req_ready       = 1'b1;
+        acc_resp_o.resp_valid      = 1'b1;
+        acc_resp_o.exception.valid = 1'b1;
+        acc_resp_o.exception.cause = riscv::ILLEGAL_INSTR;
+        acc_resp_o.exception.tval  = instr;
+      end
+`endif
 
       // Reshuffle if at least one of the three registers needs a reshuffle
       if (|reshuffle_req_d) begin

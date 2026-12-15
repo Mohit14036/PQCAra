@@ -113,6 +113,46 @@ module vector_fus_stage import ara_pkg::*; import rvv_pkg::*; import cf_math_pkg
   logic alu_vxsat, mfpu_vxsat;
   assign vxsat_flag_o = mfpu_vxsat | alu_vxsat;
 
+`ifdef PQC_MINIMAL
+  ///////////////////////////////////////////
+  //  Vector ALU and multiplier/FPU: absent //
+  ///////////////////////////////////////////
+  // PQC-only build: the dispatcher accepts only vector loads/stores and the
+  // VPQC_* instructions, so neither unit ever receives work. Idle tie-offs.
+  assign alu_vxsat              = 1'b0;
+  assign alu_ready_o            = 1'b1;
+  assign alu_vinsn_done_o       = '0;
+  assign alu_red_complete_o     = 1'b0;
+  assign alu_operand_ready_o    = '0;
+  assign alu_result_req_o       = 1'b0;
+  assign alu_result_addr_o      = '0;
+  assign alu_result_id_o        = '0;
+  assign alu_result_wdata_o     = '0;
+  assign alu_result_be_o        = '0;
+  assign sldu_alu_req_valid_o   = 1'b0;
+  assign sldu_alu_ready_o       = 1'b0;
+  assign mask_operand_o[MaskFUAlu]       = '0;
+  assign mask_operand_valid_o[MaskFUAlu] = 1'b0;
+  assign alu_mask_ready         = 1'b0;
+
+  assign mfpu_vxsat             = 1'b0;
+  assign fflags_ex_o            = '0;
+  assign fflags_ex_valid_o      = 1'b0;
+  assign mfpu_ready_o           = 1'b1;
+  assign mfpu_vinsn_done_o      = '0;
+  assign fpu_red_complete_o     = 1'b0;
+  assign mfpu_operand_ready_o   = '0;
+  assign mfpu_result_req_o      = 1'b0;
+  assign mfpu_result_id_o       = '0;
+  assign mfpu_result_addr_o     = '0;
+  assign mfpu_result_wdata_o    = '0;
+  assign mfpu_result_be_o       = '0;
+  assign sldu_mfpu_req_valid_o  = 1'b0;
+  assign sldu_mfpu_ready_o      = 1'b0;
+  assign mask_operand_o[MaskFUMFpu]       = '0;
+  assign mask_operand_valid_o[MaskFUMFpu] = 1'b0;
+  assign mfpu_mask_ready        = 1'b0;
+`else
   //////////////////
   //  Vector ALU  //
   //////////////////
@@ -219,6 +259,8 @@ module vector_fus_stage import ara_pkg::*; import rvv_pkg::*; import cf_math_pkg
     .mask_valid_i         (mask_valid_i                    ),
     .mask_ready_o         (mfpu_mask_ready                 )
   );
+
+`endif
 
   //////////////////////////////
   //  Vector PQC (Kyber) VFU  //

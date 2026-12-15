@@ -35,6 +35,7 @@ sources:
     # Post-quantum crypto (Kyber/ML-KEM) primitives, used by vfu_pqc.sv below
     - hardware/src/pqc/montgomery_reduce.v
     - hardware/src/pqc/barrett_fixed.v
+    - hardware/src/pqc/pqc_arith_pipe.v
     - hardware/src/pqc/keccak_f1600.v
     - hardware/src/pqc/keccak_sponge.v
     - hardware/src/pqc/poly_cbd_eta2.v

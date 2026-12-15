@@ -574,6 +574,43 @@ module ara import ara_pkg::*; #(
     .ldu_result_final_gnt_i     (ldu_result_final_gnt                                  )
   );
 
+`ifdef PQC_MINIMAL
+  ////////////////////////////////////
+  //  Slide and mask units: absent  //
+  ////////////////////////////////////
+  // PQC-only build. The dispatcher rejects every instruction that needs the
+  // slide unit (slides, reductions, register re-layout) or the mask unit
+  // (masked execution, mask logic, vcpop/vfirst, vrgather/vcompress), so
+  // both are replaced by idle tie-offs: always ready, never busy, no results.
+  logic sldu_mask_ready;
+  assign sldu_mask_ready                    = 1'b0;
+  assign pe_req_ready[NrLanes+OffsetSlide]  = 1'b1;
+  assign pe_resp[NrLanes+OffsetSlide]       = '0;
+  assign sldu_operand_ready                 = '0;
+  assign sldu_result_req                    = '0;
+  assign sldu_result_addr                   = '0;
+  assign sldu_result_id                     = '0;
+  assign sldu_result_be                     = '0;
+  assign sldu_result_wdata                  = '0;
+  assign sldu_mux_sel                       = sldu_mux_e'(0);
+  assign sldu_red_valid                     = '0;
+
+  assign pe_req_ready[NrLanes+OffsetMask]   = 1'b1;
+  assign pe_resp[NrLanes+OffsetMask]        = '0;
+  assign result_scalar                      = '0;
+  assign result_scalar_valid                = 1'b0;
+  assign masku_operand_ready_masku          = '0;
+  assign masku_result_req                   = '0;
+  assign masku_result_addr                  = '0;
+  assign masku_result_id                    = '0;
+  assign masku_result_wdata                 = '0;
+  assign masku_result_be                    = '0;
+  assign masku_vrgat_req_valid              = 1'b0;
+  assign masku_vrgat_req                    = '0;
+  assign mask                               = '0;
+  assign mask_valid                         = '0;
+  assign mask_valid_lane                    = 1'b0;
+`else
   //////////////////
   //  Slide unit  //
   //////////////////
@@ -659,6 +696,8 @@ module ara import ara_pkg::*; #(
     .vstu_mask_ready_i       (vstu_mask_ready                 ),
     .sldu_mask_ready_i       (sldu_mask_ready                 )
   );
+
+`endif
 
   //////////////////
   //  Assertions  //

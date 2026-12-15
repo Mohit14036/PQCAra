@@ -188,28 +188,78 @@ make -C apps bin/mlkem config=pqc
 apps/mlkem/tools/run_kat.sh 0 99 6        # all 100 NIST vectors, 6 in parallel
 ```
 
-the CVA6 retirement trace, `trace_hart_0.dasm`, between marker no-ops):
+Measured on KAT vector 0 in the PQC-only configuration (section 10; whole-system
+cycles, Verilator, excluding the serial-port checks):
 
 | Phase | Cycles |
 |-------|-------:|
-| KeyGen | 30,630 |
-| Encaps | 30,856 |
-| Decaps | 41,250 |
+| KeyGen | 28,353 |
+| Encaps | 28,308 |
+| Decaps | 38,252 |
+| Decaps (tampered ciphertext) | 38,162 |
 
 Objects stay in the lane layout between instructions (`vpqc_op` loads its
 operands, issues the instruction and stores the result in place), so the CPU
-copy loops of the first version are gone: scalar instructions per KeyGen fell
-from about 52,000 to about 2,300. Only vector 0 has been run on the whole
-system; per-phase instruction counts were measured on the earlier copy-based
-version and are not repeated here.
+does no copy loops; the program's only vector instructions are `vsetvli`,
+`vle64.v`, `vse64.v` and the VPQC words.
 
-Notes: the cycle counts exclude the correctness checks (serial-port output).
+`run_kat.sh` builds one program per vector (the vector is compiled in), runs
+them in parallel and counts a vector only if its own log names it and reports
+PASS. Select the configuration with `CFG` (default `pqc`):
+
+```bash
+CFG=pqc_min apps/mlkem/tools/run_kat.sh 0 99 6
+```
+
 `PQC_STANDALONE_OPS=0` (in `pqc_config.vh`) leaves out the stand-alone
 `VPQC_KECCAKPERM` / `VPQC_POLYMUL` instructions; the ML-KEM program does not use
-them. The full-chip run above used the default (`1`); with `0` the lane-level KAT
-sweep passes 100/100 but the full chip was not re-simulated.
-`apps/mlkem/tools/run_kat.sh` runs other vectors on the whole system; a full
-100-vector whole-system run has not been completed yet.
+them.
+
+### Pipelined arithmetic
+
+The forward and inverse NTT, the base multiplication, the Barrett pass and the
+to-Montgomery pass use registered arithmetic cells (`pqc_arith_pipe.v`): one
+multiplier per clock cycle instead of a chain of three to six. Butterflies of
+one NTT layer are independent and stream through back to back; the next layer
+waits for the pipeline to drain (4 cycles). This replaces a combinational path
+of 27.7 ns (three DSP multipliers plus routing in the forward NTT, measured with
+Vivado on the unpipelined unit: 36 MHz) and costs about 2.6% more cycles
+(default configuration round trip 33,250 -> 34,126 cycles, lane level).
+
+## 10. PQC-only Ara (`config/pqc_min.mk`)
+
+The same 2-lane, VLEN-16384 system with every part the ML-KEM program does not
+use left out (define `PQC_MINIMAL`, set by `pqc_minimal := 1`):
+
+| Left out | Where |
+|----------|-------|
+| Floating point (CVA6 FPU and Ara's FPU), vfrec7/vfrsqrt7 | `ara_soc.sv` parameters |
+| Fixed-point instructions, segment loads/stores | `ara_soc.sv` parameters |
+| Vector ALU and multiplier/divider/FPU (`valu`, `vmfpu`) | every lane, `vector_fus_stage.sv` |
+| Slide unit and mask unit | `ara.sv` |
+
+The dispatcher accepts only vector loads/stores and the VPQC instructions in
+this configuration; any other vector instruction, and any access that would
+need a register re-layout (element-width change, which needs the slide unit),
+raises an illegal-instruction exception instead of hanging. The program is
+built without floating point (`PQC_NO_FPU`: the start-up code leaves `fcsr`
+alone; `printf` has no float formatting). The standard configurations are
+unchanged.
+
+```bash
+make -C hardware verilate config=pqc_min buildpath=build_pqc_min
+make -C apps bin/mlkem config=pqc_min
+CFG=pqc_min apps/mlkem/tools/run_kat.sh 0 99 6
+```
+
+## 11. Architecture figures and Vivado results
+
+- `docs/architecture/MLKEM_Ara_Architecture.pdf`: nine block-diagram figures (system overview, system,
+  lane, PQC unit datapath, Keccak, samplers, NTT, base multiply-accumulate, control FSM) and three
+  tables (VPQC instruction set, ML-KEM-768 results, comparison with published designs). Each figure
+  is also available as SVG and PNG; `make_figures.py`, `render.sh` and `make_pdf.sh` regenerate them.
+- `docs/vivado/`: Vivado GUI screenshots of the whole-Ara synthesis on the Alveo U250
+  (design, timing summary, utilization), with the numbers in `docs/vivado/README.md`.
 
 ## Expected results
 
@@ -221,7 +271,7 @@ sweep passes 100/100 but the full chip was not re-simulated.
 | Lane op tests (5 ops) | Verilator, real `lane.sv` | PASS, bit-exact |
 | NIST KAT 100 — real lane (3-stage) | Verilator, real `lane.sv` | 100 / 100 PASS |
 | Ara `riscv-tests` regression | Verilator | 272 / 272 PASS |
-| NIST KAT vector 0 -- whole Ara system (CVA6 + Ara + PQC), real VPQC instructions | Verilator, `ara_tb` | PASS (other vectors not yet run) |
+| NIST KAT 100 -- whole Ara system, PQC-only configuration (`pqc_min`), real VPQC instructions, 100 distinct programs | Verilator, `ara_tb` | 100 / 100 PASS |
 
 ## Metrics
 

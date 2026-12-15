@@ -12,6 +12,17 @@ module ara_soc import axi_pkg::*; import ara_pkg::*; #(
     parameter  int           unsigned VLEN         = 0,                          // VLEN [bit]
     parameter  int           unsigned OSSupport    = 1,                          // Support for OS
     // Support for floating-point data types
+`ifdef PQC_MINIMAL
+    // PQC-only build: no floating point, fixed point or segment accesses
+    // (the ML-KEM program only uses integer vector loads/stores and VPQC_*).
+    parameter  fpu_support_e          FPUSupport   = FPUSupportNone,
+    // External support for vfrec7, vfrsqrt7
+    parameter  fpext_support_e        FPExtSupport = FPExtSupportDisable,
+    // Support for fixed-point data types
+    parameter  fixpt_support_e        FixPtSupport = FixedPointDisable,
+    // Support for segment memory operations
+    parameter  seg_support_e          SegSupport   = SegSupportDisable,
+`else
     parameter  fpu_support_e          FPUSupport   = FPUSupportHalfSingleDouble,
     // External support for vfrec7, vfrsqrt7
     parameter  fpext_support_e        FPExtSupport = FPExtSupportEnable,
@@ -19,6 +30,7 @@ module ara_soc import axi_pkg::*; import ara_pkg::*; #(
     parameter  fixpt_support_e        FixPtSupport = FixedPointEnable,
     // Support for segment memory operations
     parameter  seg_support_e          SegSupport   = SegSupportEnable,
+`endif
     // AXI Interface
     parameter  int           unsigned AxiDataWidth = 32*NrLanes,
     parameter  int           unsigned AxiAddrWidth = 64,

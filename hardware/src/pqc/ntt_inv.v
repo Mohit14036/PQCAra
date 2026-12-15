@@ -217,8 +217,55 @@ module ntt_inv_static #(
   reg [7:0] step_r;                  // layer_r * SS + sub_r
   reg [7:0] scale_r;                 // step of the scaling pass
 
-  typedef enum logic [1:0] {IDLE, RUN, SCALE, DONE} state_e;
+  typedef enum logic [2:0] {IDLE, RUN, SCALE, FLUSH, DONE} state_e;
   state_e state_q, state_d;
+
+  // Pipelined datapath (4 register stages per slot):
+  //   s0: operands picked from the coefficient registers (a, b, rj+rjl)
+  //   s1: a*b                              Barrett: v*sum
+  //   s2: t = (int16)prod * QINV           Barrett: rounded quotient
+  //   s3: (prod - t*Q) >> 16               Barrett: sum - quotient*Q
+  // Butterflies of one layer touch disjoint coefficients and flow through
+  // back to back; the next layer (and the scaling pass) waits PIPE_DEPTH
+  // cycles for the last write-back. The write control (layer step / scale step)
+  // is delayed along with the data.
+  localparam integer PIPE_DEPTH = 4;
+  localparam signed [15:0] QINV = -16'sd3327;
+  localparam signed [15:0] BV   = 16'sd20159;
+  reg [2:0] drain_r;                  // idle cycles left before the next phase may read
+  wire      issue_run = (state_q == RUN)   && (drain_r == 3'd0);
+  wire      issue_sc  = (state_q == SCALE) && (drain_r == 3'd0);
+  reg [3:0] ctl_run, ctl_sc;          // per-stage valid, butterfly / scaling
+  reg [7:0] ctl_step  [0:3];
+  reg [7:0] ctl_scale [0:3];
+  wire      w_run   = ctl_run[3];
+  wire      w_sc    = ctl_sc[3];
+  wire [7:0] w_step  = ctl_step[3];
+  wire [7:0] w_scale = ctl_scale[3];
+  // Same control one stage earlier: the per-coefficient write enables are
+  // decoded from it and registered, so each register's enable comes from a
+  // local flip-flop instead of a 256-way decode of the step counter.
+  wire      e_run   = ctl_run[2];
+  wire      e_sc    = ctl_sc[2];
+  wire [7:0] e_step  = ctl_step[2];
+  wire [7:0] e_scale = ctl_scale[2];
+  integer ci;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      ctl_run <= 4'd0;
+      ctl_sc  <= 4'd0;
+    end else begin
+      ctl_run <= {ctl_run[2:0], issue_run};
+      ctl_sc  <= {ctl_sc[2:0],  issue_sc};
+    end
+  end
+  always @(posedge clk) begin
+    ctl_step[0] <= step_r;   ctl_scale[0] <= scale_r;
+    for (ci = 1; ci < 4; ci = ci + 1) begin
+      ctl_step[ci]  <= ctl_step[ci-1];
+      ctl_scale[ci] <= ctl_scale[ci-1];
+    end
+  end
 
   wire signed [15:0] blo [0:NBF-1];  // new r[j]
   wire signed [15:0] mo  [0:NBF-1];  // new r[j+len] (RUN) or scaled coefficient (SCALE)
@@ -248,27 +295,59 @@ module ntt_inv_static #(
       wire signed [15:0] zeta     = zeta_c[step_r];
       wire signed [15:0] scale_in = sc_c  [scale_r];
 
-      wire signed [16:0] sum_ext   = rj + rjl;
-      wire signed [15:0] barrett_in = sum_ext[15:0];
-      barrett i_barrett (.a(barrett_in), .r(blo[gb]));
+      // Stage registers for this slot
+      reg signed [15:0] s0_sum, s0_a, s0_b;
+      reg signed [31:0] s1_prod, s1_bprod;
+      reg signed [15:0] s1_sum;
+      reg signed [31:0] s2_prod;
+      reg signed [15:0] s2_t, s2_sum, s2_q;
+      reg signed [15:0] s3_mo, s3_blo;
+      wire signed [31:0] p_t   = s1_prod[15:0] * QINV;
+      wire signed [31:0] bsh   = (s1_bprod + 32'sd33554432) >>> 26;
+      wire signed [31:0] tq    = s2_t * 32'sd3329;
+      wire signed [31:0] df    = s2_prod - tq;
+      wire signed [31:0] bfull = s2_q * 32'sd3329;
 
       // One multiplier per slot, shared by the butterflies and the scaling pass
-      wire signed [15:0] diff = rjl - rj;
-      wire signed [15:0] mul_a = (state_q == SCALE) ? scale_in : zeta;
-      wire signed [15:0] mul_b = (state_q == SCALE) ? F        : diff;
-      wire signed [31:0] prod  = mul_a * mul_b;
-      montgomery_reduce i_fqmul (.a(prod), .r(mo[gb]));
+      wire signed [15:0] diff  = rjl - rj;
+      wire signed [16:0] sum_ext = rj + rjl;
+      always @(posedge clk) begin
+        s0_sum  <= sum_ext[15:0];
+        s0_a    <= (state_q == SCALE) ? scale_in : zeta;
+        s0_b    <= (state_q == SCALE) ? F        : diff;
+        s1_prod <= s0_a * s0_b;
+        s1_bprod<= BV * s0_sum;
+        s1_sum  <= s0_sum;
+        s2_prod <= s1_prod;
+        s2_t    <= p_t[15:0];
+        s2_q    <= bsh[15:0];
+        s2_sum  <= s1_sum;
+        s3_mo   <= df[31:16];
+        s3_blo  <= s2_sum - bfull[15:0];
+      end
+      assign mo[gb]  = s3_mo;
+      assign blo[gb] = s3_blo;
     end
 
     // Coefficient registers: each is written by at most one fixed source per layer
     for (ga = 0; ga < 256; ga = ga + 1) begin : g_r
-      wire [6:0] hit;
+      wire [6:0] hit_d;
+      reg  [6:0] hit;                  // registered: aligned with the stage-3 data
+      reg        sc_hit;
       wire signed [15:0] cand [0:6];
       for (gl = 0; gl < 7; gl = gl + 1) begin : g_l
-        assign hit[gl]  = (state_q == RUN) && (step_r == gl*SS + f_b(gl, ga) / NBF);
-        assign cand[gl] = f_hi(gl, ga) ? mo[f_b(gl, ga) % NBF] : blo[f_b(gl, ga) % NBF];
+        assign hit_d[gl] = e_run && (e_step == gl*SS + f_b(gl, ga) / NBF);
+        assign cand[gl]  = f_hi(gl, ga) ? mo[f_b(gl, ga) % NBF] : blo[f_b(gl, ga) % NBF];
       end
-      wire sc_hit = (state_q == SCALE) && (scale_r == ga / NBF);
+      always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+          hit    <= 7'd0;
+          sc_hit <= 1'b0;
+        end else begin
+          hit    <= hit_d;
+          sc_hit <= e_sc && (e_scale == ga / NBF);
+        end
+      end
       reg signed [15:0] run_val;
       integer q;
       always @(*) begin
@@ -290,6 +369,7 @@ module ntt_inv_static #(
     if (!rst_n) begin
       state_q <= IDLE;
       done    <= 1'b0;
+      drain_r <= 3'd0;
     end else begin
       state_q <= state_d;
       case (state_q)
@@ -297,19 +377,31 @@ module ntt_inv_static #(
           done <= 1'b0;
           if (start_i) begin
             layer_r <= 3'd0;  sub_r <= 8'd0;  step_r <= 8'd0;
+            drain_r <= 3'd0;
           end
         end
         RUN: begin
-          step_r <= step_r + 8'd1;
-          if (last_in_layer) begin
-            layer_r <= layer_r + 3'd1;
-            sub_r   <= 8'd0;
-            if (layer_r == 3'd6) scale_r <= 8'd0;   // move on to the scaling pass
-          end else begin
-            sub_r <= sub_r + 8'd1;
+          if (drain_r != 3'd0) drain_r <= drain_r - 3'd1;
+          else begin
+            step_r <= step_r + 8'd1;
+            if (last_in_layer) begin
+              layer_r <= layer_r + 3'd1;
+              sub_r   <= 8'd0;
+              drain_r <= PIPE_DEPTH;
+              if (layer_r == 3'd6) scale_r <= 8'd0;   // move on to the scaling pass
+            end else begin
+              sub_r <= sub_r + 8'd1;
+            end
           end
         end
-        SCALE: scale_r <= scale_r + 8'd1;
+        SCALE: begin
+          if (drain_r != 3'd0) drain_r <= drain_r - 3'd1;
+          else begin
+            scale_r <= scale_r + 8'd1;
+            if (scale_r == NSC - 1) drain_r <= PIPE_DEPTH;
+          end
+        end
+        FLUSH: if (drain_r != 3'd0) drain_r <= drain_r - 3'd1;
         DONE: begin
           for (li = 0; li < 256; li = li + 1)
             coeffs_out[16*li +: 16] <= r[li];
@@ -324,8 +416,9 @@ module ntt_inv_static #(
     state_d = state_q;
     case (state_q)
       IDLE:  if (start_i) state_d = RUN;
-      RUN:   if (last_in_layer && layer_r == 3'd6) state_d = SCALE;
-      SCALE: if (scale_r == NSC - 1) state_d = DONE;
+      RUN:   if (drain_r == 3'd0 && last_in_layer && layer_r == 3'd6) state_d = SCALE;
+      SCALE: if (drain_r == 3'd0 && scale_r == NSC - 1) state_d = FLUSH;
+      FLUSH: if (drain_r == 3'd0) state_d = DONE;
       DONE:  state_d = IDLE;
       default: state_d = IDLE;
     endcase

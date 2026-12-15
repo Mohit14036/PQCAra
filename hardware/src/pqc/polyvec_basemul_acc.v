@@ -85,63 +85,66 @@ module polyvec_basemul_acc_serial (
 
   reg [1:0] poly_idx;   // 0,1,2 -- which of a[k]/b[k] we're on
   reg [6:0] i_r;        // 0..63 (KYBER_N/4)
-  reg accumulate;        // 0 on poly_idx==0 (plain write), 1 after (add)
   reg [8:0] barrett_j;
+  reg [3:0] drain_r;    // cycles left while the pipeline empties
 
-  // ---- basemul datapath for group i: chunks [4i,4i+1] and [4i+2,4i+3] ----
-  wire signed [15:0] a0v = a_mem[4*i_r+0];
-  wire signed [15:0] a1v = a_mem[4*i_r+1];
-  wire signed [15:0] a2v = a_mem[4*i_r+2];
-  wire signed [15:0] a3v = a_mem[4*i_r+3];
-  wire signed [15:0] b0v = b_mem[4*i_r+0];
-  wire signed [15:0] b1v = b_mem[4*i_r+1];
-  wire signed [15:0] b2v = b_mem[4*i_r+2];
-  wire signed [15:0] b3v = b_mem[4*i_r+3];
-  wire signed [15:0] zeta_pos = zetas[64+i_r];
-  wire signed [15:0] zeta_neg = -zetas[64+i_r];
-
-  // group 0 (a0,b0 / a1,b1), zeta = +zetas[64+i]
-  // NOTE: each product is computed into an explicit 32-bit signed wire
-  // BEFORE being passed to montgomery_reduce's 32-bit port. Passing a
-  // 16x16 multiply expression directly as a port connection is a real
-  // bug in Verilog: the multiply is self-determined at 16 bits (silently
-  // truncating/wrapping the real 32-bit product) and only THEN sign-
-  // extended to 32 bits by the port padding -- caught via iverilog's
-  // "Port 1 (a) of montgomery_reduce expects 32 bits, got 16" warning.
-  wire signed [31:0] p_a1b1 = a1v * b1v;
-  wire signed [15:0] fq_a1b1; montgomery_reduce m0 (.a(p_a1b1), .r(fq_a1b1));
-  wire signed [31:0] p_a1b1_zp = fq_a1b1 * zeta_pos;
-  wire signed [15:0] fq_a1b1_zp; montgomery_reduce m1 (.a(p_a1b1_zp), .r(fq_a1b1_zp));
-  wire signed [31:0] p_a0b0 = a0v * b0v;
-  wire signed [15:0] fq_a0b0; montgomery_reduce m2 (.a(p_a0b0), .r(fq_a0b0));
-  wire signed [15:0] r0_new = fq_a1b1_zp + fq_a0b0;
-  wire signed [31:0] p_a0b1 = a0v * b1v;
-  wire signed [15:0] fq_a0b1; montgomery_reduce m3 (.a(p_a0b1), .r(fq_a0b1));
-  wire signed [31:0] p_a1b0 = a1v * b0v;
-  wire signed [15:0] fq_a1b0; montgomery_reduce m4 (.a(p_a1b0), .r(fq_a1b0));
-  wire signed [15:0] r1_new = fq_a0b1 + fq_a1b0;
-
-  // group 1 (a2,b2 / a3,b3), zeta = -zetas[64+i]
-  wire signed [31:0] p_a3b3 = a3v * b3v;
-  wire signed [15:0] fq_a3b3; montgomery_reduce m5 (.a(p_a3b3), .r(fq_a3b3));
-  wire signed [31:0] p_a3b3_zn = fq_a3b3 * zeta_neg;
-  wire signed [15:0] fq_a3b3_zn; montgomery_reduce m6 (.a(p_a3b3_zn), .r(fq_a3b3_zn));
-  wire signed [31:0] p_a2b2 = a2v * b2v;
-  wire signed [15:0] fq_a2b2; montgomery_reduce m7 (.a(p_a2b2), .r(fq_a2b2));
-  wire signed [15:0] r2_new = fq_a3b3_zn + fq_a2b2;
-  wire signed [31:0] p_a2b3 = a2v * b3v;
-  wire signed [15:0] fq_a2b3; montgomery_reduce m8 (.a(p_a2b3), .r(fq_a2b3));
-  wire signed [31:0] p_a3b2 = a3v * b2v;
-  wire signed [15:0] fq_a3b2; montgomery_reduce m9 (.a(p_a3b2), .r(fq_a3b2));
-  wire signed [15:0] r3_new = fq_a2b3 + fq_a3b2;
-
-  wire signed [15:0] barrett_in = r_mem[barrett_j];
-  wire signed [15:0] barrett_out;
-  barrett i_barrett (.a(barrett_in), .r(barrett_out));
-
-  typedef enum logic [2:0] {IDLE, LOAD_POLY, RUN, BARRETT, DONE} state_e;
+  typedef enum logic [2:0] {IDLE, LOAD_POLY, RUN, FLUSH, BARRETT, BFLUSH, DONE} state_e;
   state_e state_q, state_d;
   integer li;
+
+  // ---- pipelined group datapath -------------------------------------
+  // Operands of group i_r are registered (1 cycle) and then go through
+  // basemul_group_p (7 cycles); the result of an issued group is written
+  // back 8 cycles later, using the delayed index / accumulate flag below.
+  localparam integer BM_LAT = 8;
+  reg signed [15:0] ra0, ra1, ra2, ra3, rb0, rb1, rb2, rb3, rzeta;
+  always @(posedge clk) begin
+    ra0 <= a_mem[4*i_r+0];  ra1 <= a_mem[4*i_r+1];
+    ra2 <= a_mem[4*i_r+2];  ra3 <= a_mem[4*i_r+3];
+    rb0 <= b_mem[4*i_r+0];  rb1 <= b_mem[4*i_r+1];
+    rb2 <= b_mem[4*i_r+2];  rb3 <= b_mem[4*i_r+3];
+    rzeta <= zetas[64+i_r];
+  end
+  wire signed [15:0] r0_new, r1_new, r2_new, r3_new;
+  basemul_group_p u_grp (.clk(clk),
+      .a0(ra0), .a1(ra1), .a2(ra2), .a3(ra3),
+      .b0(rb0), .b1(rb1), .b2(rb2), .b3(rb3), .zeta(rzeta),
+      .r0(r0_new), .r1(r1_new), .r2(r2_new), .r3(r3_new));
+
+  wire issue_bm = (state_q == RUN);
+  reg [BM_LAT-1:0] bm_v;                 // stage valid bits
+  reg [BM_LAT-1:0] bm_acc;               // accumulate flag per stage
+  reg [6:0]        bm_idx [0:BM_LAT-1];  // group index per stage
+  integer ci;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) bm_v <= {BM_LAT{1'b0}};
+    else        bm_v <= {bm_v[BM_LAT-2:0], issue_bm};
+  end
+  always @(posedge clk) begin
+    bm_acc <= {bm_acc[BM_LAT-2:0], (poly_idx != 2'd0)};
+    bm_idx[0] <= i_r;
+    for (ci = 1; ci < BM_LAT; ci = ci + 1) bm_idx[ci] <= bm_idx[ci-1];
+  end
+  wire [6:0] w_idx = bm_idx[BM_LAT-1];
+  wire       w_acc = bm_acc[BM_LAT-1];
+
+  // ---- pipelined Barrett pass over the accumulated result -------------
+  reg signed [15:0] bar_x;
+  wire signed [15:0] barrett_out;
+  always @(posedge clk) bar_x <= r_mem[barrett_j];
+  barrett_pipe i_barrett (.clk(clk), .a(bar_x), .r(barrett_out));
+  reg [3:0]  bar_v;
+  reg [8:0]  bar_idx [0:3];
+  integer bi2;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) bar_v <= 4'd0;
+    else        bar_v <= {bar_v[2:0], (state_q == BARRETT)};
+  end
+  always @(posedge clk) begin
+    bar_idx[0] <= barrett_j;
+    for (bi2 = 1; bi2 < 4; bi2 = bi2 + 1) bar_idx[bi2] <= bar_idx[bi2-1];
+  end
+
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -149,8 +152,27 @@ module polyvec_basemul_acc_serial (
       done    <= 1'b0;
       poly_idx <= 2'd0;
       barrett_j <= 9'd0;
+      drain_r <= 4'd0;
     end else begin
       state_q <= state_d;
+
+      // write-back of the group that just left the pipeline
+      if (bm_v[BM_LAT-1]) begin
+        if (!w_acc) begin
+          r_mem[4*w_idx+0] <= r0_new;
+          r_mem[4*w_idx+1] <= r1_new;
+          r_mem[4*w_idx+2] <= r2_new;
+          r_mem[4*w_idx+3] <= r3_new;
+        end else begin
+          r_mem[4*w_idx+0] <= r_mem[4*w_idx+0] + r0_new;
+          r_mem[4*w_idx+1] <= r_mem[4*w_idx+1] + r1_new;
+          r_mem[4*w_idx+2] <= r_mem[4*w_idx+2] + r2_new;
+          r_mem[4*w_idx+3] <= r_mem[4*w_idx+3] + r3_new;
+        end
+      end
+      // write-back of the Barrett-reduced coefficient
+      if (bar_v[3]) r_mem[bar_idx[3]] <= barrett_out;
+
       case (state_q)
         IDLE: begin
           done <= 1'b0;
@@ -168,28 +190,22 @@ module polyvec_basemul_acc_serial (
           i_r <= 7'd0;
         end
         RUN: begin
-          if (poly_idx == 2'd0) begin
-            r_mem[4*i_r+0] <= r0_new;
-            r_mem[4*i_r+1] <= r1_new;
-            r_mem[4*i_r+2] <= r2_new;
-            r_mem[4*i_r+3] <= r3_new;
-          end else begin
-            r_mem[4*i_r+0] <= r_mem[4*i_r+0] + r0_new;
-            r_mem[4*i_r+1] <= r_mem[4*i_r+1] + r1_new;
-            r_mem[4*i_r+2] <= r_mem[4*i_r+2] + r2_new;
-            r_mem[4*i_r+3] <= r_mem[4*i_r+3] + r3_new;
-          end
           if (i_r == 7'd63) begin
             poly_idx <= poly_idx + 1;
-            if (poly_idx == 2'd2) barrett_j <= 9'd0;   // entering BARRETT
+            if (poly_idx == 2'd2) begin
+              barrett_j <= 9'd0;      // Barrett pass starts after the pipeline drains
+              drain_r   <= BM_LAT;
+            end
           end else begin
             i_r <= i_r + 1;
           end
         end
+        FLUSH: if (drain_r != 4'd0) drain_r <= drain_r - 4'd1;
         BARRETT: begin
-          r_mem[barrett_j] <= barrett_out;
           barrett_j <= barrett_j + 1;
+          if (barrett_j == 9'd255) drain_r <= 4'd4;
         end
+        BFLUSH: if (drain_r != 4'd0) drain_r <= drain_r - 4'd1;
         DONE: begin
           for (li = 0; li < 256; li = li + 1)
             r_out[16*li +: 16] <= r_mem[li];
@@ -207,11 +223,13 @@ module polyvec_basemul_acc_serial (
       LOAD_POLY: state_d = RUN;
       RUN: begin
         if (i_r == 7'd63) begin
-          if (poly_idx == 2'd2) state_d = BARRETT;
+          if (poly_idx == 2'd2) state_d = FLUSH;
           else                  state_d = LOAD_POLY;
         end
       end
-      BARRETT: if (barrett_j == 9'd255) state_d = DONE;
+      FLUSH:   if (drain_r == 4'd0) state_d = BARRETT;
+      BARRETT: if (barrett_j == 9'd255) state_d = BFLUSH;
+      BFLUSH:  if (drain_r == 4'd0) state_d = DONE;
       DONE: state_d = IDLE;
       default: state_d = IDLE;
     endcase
@@ -248,43 +266,6 @@ endmodule
 // One basemul() pair for coefficient group i (chunks [4i,4i+1] with
 // +zeta and [4i+2,4i+3] with -zeta), exactly as in the serial datapath:
 //   r0 = fqmul(fqmul(a1,b1), zeta) + fqmul(a0,b0);  r1 = fqmul(a0,b1) + fqmul(a1,b0)
-module basemul_group (
-    input  wire signed [15:0] a0, a1, a2, a3,
-    input  wire signed [15:0] b0, b1, b2, b3,
-    input  wire signed [15:0] zeta,
-    output wire signed [15:0] r0, r1, r2, r3
-);
-  wire signed [15:0] zeta_neg = -zeta;
-  // Products are formed in explicit 32-bit wires before montgomery_reduce;
-  // a 16x16 multiply passed straight to the 32-bit port is self-determined
-  // at 16 bits and would truncate.
-  wire signed [31:0] p_a1b1 = a1 * b1;
-  wire signed [15:0] fq_a1b1; montgomery_reduce m0 (.a(p_a1b1), .r(fq_a1b1));
-  wire signed [31:0] p_a1b1_z = fq_a1b1 * zeta;
-  wire signed [15:0] fq_a1b1_z; montgomery_reduce m1 (.a(p_a1b1_z), .r(fq_a1b1_z));
-  wire signed [31:0] p_a0b0 = a0 * b0;
-  wire signed [15:0] fq_a0b0; montgomery_reduce m2 (.a(p_a0b0), .r(fq_a0b0));
-  assign r0 = fq_a1b1_z + fq_a0b0;
-  wire signed [31:0] p_a0b1 = a0 * b1;
-  wire signed [15:0] fq_a0b1; montgomery_reduce m3 (.a(p_a0b1), .r(fq_a0b1));
-  wire signed [31:0] p_a1b0 = a1 * b0;
-  wire signed [15:0] fq_a1b0; montgomery_reduce m4 (.a(p_a1b0), .r(fq_a1b0));
-  assign r1 = fq_a0b1 + fq_a1b0;
-
-  wire signed [31:0] p_a3b3 = a3 * b3;
-  wire signed [15:0] fq_a3b3; montgomery_reduce m5 (.a(p_a3b3), .r(fq_a3b3));
-  wire signed [31:0] p_a3b3_z = fq_a3b3 * zeta_neg;
-  wire signed [15:0] fq_a3b3_z; montgomery_reduce m6 (.a(p_a3b3_z), .r(fq_a3b3_z));
-  wire signed [31:0] p_a2b2 = a2 * b2;
-  wire signed [15:0] fq_a2b2; montgomery_reduce m7 (.a(p_a2b2), .r(fq_a2b2));
-  assign r2 = fq_a3b3_z + fq_a2b2;
-  wire signed [31:0] p_a2b3 = a2 * b3;
-  wire signed [15:0] fq_a2b3; montgomery_reduce m8 (.a(p_a2b3), .r(fq_a2b3));
-  wire signed [31:0] p_a3b2 = a3 * b2;
-  wire signed [15:0] fq_a3b2; montgomery_reduce m9 (.a(p_a3b2), .r(fq_a3b2));
-  assign r3 = fq_a2b3 + fq_a3b2;
-endmodule
-
 module polyvec_basemul_acc_par #(
     parameter integer G = 1    // coefficient groups per cycle, power of two 1..64
 ) (
@@ -343,6 +324,11 @@ module polyvec_basemul_acc_par #(
   reg [6:0] i_r;                       // first group of this cycle, steps by G
   wire [63:0] res [0:G-1];             // 4 reduced coefficients per group
 
+  // Per group: three pipelined basemuls (7 cycles), the sum of the three
+  // (1 cycle) and a pipelined Barrett reduction (3 cycles): PAR_LAT cycles
+  // from the operands to the reduced coefficients.
+  localparam integer PAR_LAT = 11;
+
   genvar gg, gk, gc;
   generate
     for (gg = 0; gg < G; gg = gg + 1) begin : g_grp
@@ -350,7 +336,8 @@ module polyvec_basemul_acc_par #(
       wire signed [15:0] zeta = zetas[64 + grp];
       wire signed [15:0] part [0:2][0:3];
       for (gk = 0; gk < 3; gk = gk + 1) begin : g_k
-        basemul_group u_bm (
+        basemul_group_p u_bm (
+          .clk(clk),
           .a0(av[gk][16*(4*grp+0) +: 16]), .a1(av[gk][16*(4*grp+1) +: 16]),
           .a2(av[gk][16*(4*grp+2) +: 16]), .a3(av[gk][16*(4*grp+3) +: 16]),
           .b0(bv[gk][16*(4*grp+0) +: 16]), .b1(bv[gk][16*(4*grp+1) +: 16]),
@@ -359,26 +346,49 @@ module polyvec_basemul_acc_par #(
           .r0(part[gk][0]), .r1(part[gk][1]), .r2(part[gk][2]), .r3(part[gk][3]));
       end
       for (gc = 0; gc < 4; gc = gc + 1) begin : g_c
-        wire signed [15:0] acc = part[0][gc] + part[1][gc] + part[2][gc];
+        reg signed [15:0] acc;
+        always @(posedge clk) acc <= part[0][gc] + part[1][gc] + part[2][gc];
         wire signed [15:0] red;
-        barrett u_red (.a(acc), .r(red));
+        barrett_pipe u_red (.clk(clk), .a(acc), .r(red));
         assign res[gg][16*gc +: 16] = red;
       end
     end
   endgenerate
 
+  typedef enum logic [2:0] {IDLE, RUN, FLUSH, DONE} state_e;
+  state_e state_q;
+
+  // group index and valid bit travel with the data
+  reg [PAR_LAT-1:0] pv;
+  reg [6:0]         pidx [0:PAR_LAT-1];
+  reg [3:0]         drain_r;
+  integer pi;
+  wire issue_p = (state_q == RUN);
+
   wire last = (i_r == 7'd64 - G);
 
-  typedef enum logic [1:0] {IDLE, RUN, DONE} state_e;
-  state_e state_q;
   integer gi;
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) pv <= {PAR_LAT{1'b0}};
+    else        pv <= {pv[PAR_LAT-2:0], issue_p};
+  end
+  always @(posedge clk) begin
+    pidx[0] <= i_r;
+    for (pi = 1; pi < PAR_LAT; pi = pi + 1) pidx[pi] <= pidx[pi-1];
+  end
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       state_q <= IDLE;
       done    <= 1'b0;
       i_r     <= 7'd0;
+      drain_r <= 4'd0;
     end else begin
+      if (pv[PAR_LAT-1]) begin
+        for (gi = 0; gi < G; gi = gi + 1)
+          r_out[64*(pidx[PAR_LAT-1] + gi) +: 64] <= res[gi];
+      end
       case (state_q)
         IDLE: begin
           done <= 1'b0;
@@ -388,10 +398,16 @@ module polyvec_basemul_acc_par #(
           end
         end
         RUN: begin
-          for (gi = 0; gi < G; gi = gi + 1)
-            r_out[64*(i_r + gi) +: 64] <= res[gi];
-          if (last) state_q <= DONE;
-          else      i_r     <= i_r + G;
+          if (last) begin
+            state_q <= FLUSH;
+            drain_r <= PAR_LAT;
+          end else begin
+            i_r <= i_r + G;
+          end
+        end
+        FLUSH: begin
+          if (drain_r == 4'd0) state_q <= DONE;
+          else                 drain_r <= drain_r - 4'd1;
         end
         DONE: begin
           done    <= 1'b1;

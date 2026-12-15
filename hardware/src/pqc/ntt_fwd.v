@@ -81,14 +81,47 @@ module ntt_fwd #(
 
   reg signed [15:0] mem [0:255];
 
-  reg [2:0] layer_r;   // 0..6, len = 128 >> layer_r
-  reg [7:0] b_r;       // first butterfly of this cycle, steps by NBF
+  typedef enum logic [1:0] {IDLE, RUN, DONE} state_e;
+  state_e state_q, state_d;
 
-  // NBF parallel butterflies
-  wire [8:0]         len_w = 9'd128 >> layer_r;
-  wire [8:0]         bj  [0:NBF-1];
-  wire signed [15:0] bt  [0:NBF-1];
-  wire signed [15:0] brj [0:NBF-1];
+  reg [2:0] layer_r;   // 0..6 while issuing, 7 once the last layer is issued
+  reg [7:0] b_r;       // first butterfly of this cycle, steps by NBF
+  reg [2:0] drain_r;   // idle cycles left before the next layer may read
+  reg [3:0] vld;       // valid bit of each pipeline stage
+
+  // Pipelined butterfly (4 register stages), one per slot:
+  //   s0: operands read from mem        (rj, bop, zeta, addresses)
+  //   s1: zeta * bop                    (32-bit product)
+  //   s2: t = (int16)product * QINV     (Montgomery quotient)
+  //   s3: (product - t*Q) >> 16         (fqmul result)
+  //   write: mem[hi] = rj - bt, mem[lo] = rj + bt
+  // The butterflies of one layer touch disjoint pairs, so they flow through
+  // back to back; the next layer waits PIPE_DEPTH cycles for the last write.
+  localparam integer PIPE_DEPTH = 4;
+  localparam signed [15:0] QINV = -16'sd3327;
+
+  wire [8:0] len_w = 9'd128 >> layer_r;
+  wire       issue = (state_q == RUN) && (drain_r == 3'd0) && (layer_r != 3'd7);
+
+  reg signed [15:0] s0_rj   [0:NBF-1];
+  reg signed [15:0] s0_bop  [0:NBF-1];
+  reg signed [15:0] s0_zeta [0:NBF-1];
+  reg        [7:0]  s0_lo   [0:NBF-1];
+  reg        [7:0]  s0_hi   [0:NBF-1];
+  reg signed [31:0] s1_prod [0:NBF-1];
+  reg signed [15:0] s1_rj   [0:NBF-1];
+  reg        [7:0]  s1_lo   [0:NBF-1];
+  reg        [7:0]  s1_hi   [0:NBF-1];
+  reg signed [31:0] s2_prod [0:NBF-1];
+  reg signed [15:0] s2_t    [0:NBF-1];
+  reg signed [15:0] s2_rj   [0:NBF-1];
+  reg        [7:0]  s2_lo   [0:NBF-1];
+  reg        [7:0]  s2_hi   [0:NBF-1];
+  reg signed [15:0] s3_bt   [0:NBF-1];
+  reg signed [15:0] s3_rj   [0:NBF-1];
+  reg        [7:0]  s3_lo   [0:NBF-1];
+  reg        [7:0]  s3_hi   [0:NBF-1];
+
   genvar gb;
   generate
     for (gb = 0; gb < NBF; gb = gb + 1) begin : g_bf
@@ -96,47 +129,110 @@ module ntt_fwd #(
       wire [7:0] blk   = b >> (7 - layer_r);
       wire [7:0] off   = b & (len_w[7:0] - 8'd1);
       wire [7:0] k     = (8'd1 << layer_r) + blk;
-      assign bj[gb]    = ({1'b0, blk} << (8 - layer_r)) | {1'b0, off};
-      wire signed [15:0] zeta = zetas[k];
-      wire signed [15:0] bop  = mem[bj[gb] + len_w];
-      wire signed [31:0] prod = zeta * bop;
-      montgomery_reduce i_fqmul (.a(prod), .r(bt[gb]));
-      assign brj[gb] = mem[bj[gb]];
+      wire [7:0] lo    = ({1'b0, blk} << (8 - layer_r)) | {1'b0, off};
+      wire signed [15:0] zeta = zetas[k[6:0]];
+      wire signed [31:0] p1   = s1_prod[gb][15:0] * QINV;
+      wire signed [31:0] tq   = s2_t[gb] * 32'sd3329;
+      wire signed [31:0] df   = s2_prod[gb] - tq;
+
+      always @(posedge clk) begin
+        s0_rj[gb]   <= mem[lo];
+        s0_bop[gb]  <= mem[lo + len_w[7:0]];
+        s0_zeta[gb] <= zeta;
+        s0_lo[gb]   <= lo;
+        s0_hi[gb]   <= lo + len_w[7:0];
+
+        s1_prod[gb] <= s0_zeta[gb] * s0_bop[gb];
+        s1_rj[gb]   <= s0_rj[gb];
+        s1_lo[gb]   <= s0_lo[gb];
+        s1_hi[gb]   <= s0_hi[gb];
+
+        s2_prod[gb] <= s1_prod[gb];
+        s2_t[gb]    <= p1[15:0];
+        s2_rj[gb]   <= s1_rj[gb];
+        s2_lo[gb]   <= s1_lo[gb];
+        s2_hi[gb]   <= s1_hi[gb];
+
+        s3_bt[gb]   <= df[31:16];
+        s3_rj[gb]   <= s2_rj[gb];
+        s3_lo[gb]   <= s2_lo[gb];
+        s3_hi[gb]   <= s2_hi[gb];
+      end
+    end
+  endgenerate
+
+  // Write-back. Which coefficient each butterfly output goes to is decoded
+  // one stage early (from the stage-2 addresses) and registered, so each
+  // coefficient register gets its enable and source select from local
+  // flip-flops. Source 2*i is butterfly i's lower output (rj + bt), 2*i+1 its
+  // upper output (rj - bt).
+  localparam integer SRCW = $clog2(2*NBF) > 0 ? $clog2(2*NBF) : 1;
+  wire signed [15:0] wsrc [0:2*NBF-1];
+  genvar gw, gc;
+  generate
+    for (gw = 0; gw < NBF; gw = gw + 1) begin : g_ws
+      assign wsrc[2*gw]   = s3_rj[gw] + s3_bt[gw];
+      assign wsrc[2*gw+1] = s3_rj[gw] - s3_bt[gw];
+    end
+    for (gc = 0; gc < 256; gc = gc + 1) begin : g_c
+      reg            we_q;
+      reg [SRCW-1:0] src_q;
+      reg            we_d;
+      reg [SRCW-1:0] src_d;
+      integer        q;
+      always @(*) begin
+        we_d  = 1'b0;
+        src_d = '0;
+        for (q = 0; q < NBF; q = q + 1) begin
+          if (s2_lo[q] == gc) begin we_d = vld[2]; src_d = 2*q;     end
+          if (s2_hi[q] == gc) begin we_d = vld[2]; src_d = 2*q + 1; end
+        end
+      end
+      always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) we_q <= 1'b0;
+        else        we_q <= we_d;
+      end
+      always @(posedge clk) begin
+        src_q <= src_d;
+        if (state_q == IDLE && start_i) mem[gc] <= coeffs_in[16*gc +: 16];
+        else if (we_q)                  mem[gc] <= wsrc[src_q];
+      end
     end
   endgenerate
 
   wire last_in_layer = (b_r == 8'd128 - NBF);
 
-  typedef enum logic [1:0] {IDLE, RUN, DONE} state_e;
-  state_e state_q, state_d;
   integer li, bi;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       state_q <= IDLE;
       done    <= 1'b0;
+      vld     <= 4'd0;
+      drain_r <= 3'd0;
     end else begin
       state_q <= state_d;
+      vld     <= {vld[2:0], issue};
       case (state_q)
         IDLE: begin
           done <= 1'b0;
           if (start_i) begin
-            for (li = 0; li < 256; li = li + 1)
-              mem[li] <= coeffs_in[16*li +: 16];
             layer_r <= 3'd0;
             b_r     <= 8'd0;
+            drain_r <= 3'd0;
           end
         end
         RUN: begin
-          for (bi = 0; bi < NBF; bi = bi + 1) begin
-            mem[bj[bi] + len_w] <= brj[bi] - bt[bi];
-            mem[bj[bi]]         <= brj[bi] + bt[bi];
-          end
-          if (last_in_layer) begin
-            layer_r <= layer_r + 3'd1;
-            b_r     <= 8'd0;
-          end else begin
-            b_r <= b_r + NBF;
+          if (drain_r != 3'd0) begin
+            drain_r <= drain_r - 3'd1;
+          end else if (issue) begin
+            if (last_in_layer) begin
+              layer_r <= layer_r + 3'd1;
+              b_r     <= 8'd0;
+              drain_r <= PIPE_DEPTH;
+            end else begin
+              b_r <= b_r + NBF;
+            end
           end
         end
         DONE: begin
@@ -153,7 +249,7 @@ module ntt_fwd #(
     state_d = state_q;
     case (state_q)
       IDLE: if (start_i) state_d = RUN;
-      RUN:  if (last_in_layer && layer_r == 3'd6) state_d = DONE;
+      RUN:  if (layer_r == 3'd7 && drain_r == 3'd0) state_d = DONE;
       DONE: state_d = IDLE;
       default: state_d = IDLE;
     endcase

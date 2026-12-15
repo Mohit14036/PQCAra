@@ -97,10 +97,12 @@ reset_vector:
     csrw medeleg, t0
     .align 2
 1:  csrwi mstatus, 0
-    // Enable FP Extension
+#ifndef PQC_NO_FPU
+    // Enable FP Extension (absent in the PQC-only configuration)
     li      t0, (MSTATUS_FS & (MSTATUS_FS >> 1))
     csrs    mstatus, t0
     csrwi   fcsr, 0
+#endif
     // Enable Vector Extension
     li      t0, (MSTATUS_VS & (MSTATUS_VS >> 1))
     csrs    mstatus, t0
