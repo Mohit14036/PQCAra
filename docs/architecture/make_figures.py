@@ -819,6 +819,27 @@ def tables():
            ("Decaps", "77", "38,252", "sk 2,400 B, ct 1,088 B", "ss 32 B")],
           [150, 120, 110, 230, 230], ["start", "middle", "middle", "start", "start"],
           ["All 100 NIST KAT vectors pass on the full system (CVA6 + Ara, 2 lanes)."])
+    table("table3_compare.svg", "TABLE III.  COMPARISON WITH PUBLISHED KYBER / ML-KEM DESIGNS",
+          ("Design", "Technology, clock", "Level", "Cycles  KeyGen / Encaps / Decaps", "Time (µs)  KeyGen / Encaps / Decaps", "Area"),
+          [("This work: CVA6 + Ara (2 lanes) + PQC unit", "FPGA UltraScale+, 64.9 MHz†", "768", "28,353 / 28,308 / 38,252",
+            "436.9 / 436.2 / 589.4", "624k LUT, 412k FF, 576 DSP, 156 BRAM"),
+           ("VPQC [Xin et al., TCAS-I 2020]", "28 nm ASIC, 300 MHz", "512", "18,556 / 45,886 / 79,989",
+            "61.9 / 153.0 / 266.6", "942k GE + 37k GE core, 12 KB SRAM"),
+           ("", "", "1024", "39,689 / 81,569 / 136,475", "132.3 / 271.9 / 454.9", ""),
+           ("Xing & Li [TCHES 2021], dedicated", "FPGA Artix-7, ≈ 161 MHz", "768", "6,316 / 7,925 / 10,049",
+            "39.2 / 49.1 / 62.3", "7,412 LUT, 4,644 FF, 2 DSP, 3 BRAM"),
+           ("Sapphire [as quoted by VPQC]", "40 nm ASIC, 72 MHz", "512", "74,519 / 131,698 / 142,309",
+            "1,035 / 1,829 / 1,977", "106k GE, 40.25 KB SRAM"),
+           ("", "", "1024", "148,547 / 223,469 / 240,977", "2,063 / 3,104 / 3,347", ""),
+           ("Cortex-M4 software [as quoted by VPQC]", "MCU", "512", "468,578 / 594,543 / 552,657", "–", "–"),
+           ("CVA6 + ML-KEM co-processor (this project)", "FPGA Artix-7, 65 MHz", "768", "5,013 / 4,548 / 7,984",
+            "77.1 / 70.0 / 122.8", "23,069 LUT, 7,343 FF, 40 DSP, 9 BRAM"),
+           ],
+          [330, 230, 60, 270, 250, 300], ["start", "start", "middle", "middle", "middle", "start"],
+          ["† Fmax of one PQC unit after place and route on UltraScale+ (xcu250); the whole-Ara place and route is not finished, so its clock",
+           "   is not yet known. This work's area is Vivado synthesis of the whole SoC; the two PQC units are 2 × 281k LUT of it.",
+           "Levels differ: VPQC and Sapphire report Kyber-512/1024 (round 2), Xing & Li Kyber round 3, this work FIPS 203 ML-KEM-768.",
+           "Cycles of this work: Verilator simulation of the complete system, NIST KAT vector 0. ASIC and FPGA area are not comparable."])
 
 
 
