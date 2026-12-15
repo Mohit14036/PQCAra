@@ -27,21 +27,21 @@ import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SANS = "Arial, Helvetica, 'DejaVu Sans', sans-serif"
+SANS = "Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif"
 SERIF = "'Times New Roman', Times, 'DejaVu Serif', serif"
 
 INK = "#1b1b1b"
 CTRL = "#6a6a6a"
-F_BLOCK = "#ffffff"
-F_PQC = "#fbe3d3"      # PQC unit and its sub-blocks
-F_HASH = "#dce9f5"
-F_SAMP = "#e3f1dc"
-F_NTT = "#fff0cc"
-F_CODEC = "#ece2f4"
-F_FO = "#e4ecee"
-F_MEM = "#f4f4f4"
-F_CPU = "#e6eef7"
-F_RM = "#f3f3f3"
+F_BLOCK = "#e7e7e7"
+F_PQC = "#d6d6d6"      # PQC unit and its sub-blocks
+F_HASH = "#e7e7e7"
+F_SAMP = "#e7e7e7"
+F_NTT = "#e7e7e7"
+F_CODEC = "#e7e7e7"
+F_FO = "#e7e7e7"
+F_MEM = "#ffffff"
+F_CPU = "#f6f6f6"
+F_RM = "#ffffff"
 
 
 def esc(s):
@@ -59,6 +59,8 @@ class Fig:
             f'orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="{INK}"/></marker>'
             f'<marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" '
             f'orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="{CTRL}"/></marker>'
+            '<marker id="aht" viewBox="0 0 10 10" refX="6" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" '
+            'markerHeight="22" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9a9a"/></marker>'
             '</defs>',
             f'<rect width="{w}" height="{h}" fill="white"/>',
         ]
@@ -819,6 +821,226 @@ def tables():
           ["All 100 NIST KAT vectors pass on the full system (CVA6 + Ara, 2 lanes)."])
 
 
+
+# ==================================================================== overview
+def stack(f, x, y, w, h, name, n_label=None, depth=2, fill=F_BLOCK, size=15, sub=()):
+    """Vectorised unit drawn as a stack of identical blocks (paper style)."""
+    for k in range(depth, 0, -1):
+        f.rect(x + 7 * k, y - 7 * k, w, h, fill)
+    f.blk(x, y, w, h, name, sub, fill=fill, size=size)
+    if n_label:
+        f.t(x + w + 7 * depth + 4, y - 7 * depth + 12, n_label, 12, anchor="start", bold=True)
+
+
+def fig_overview():
+    f = Fig(1720, 800)
+    # ---- left: the whole system, small
+    f.rect(20, 140, 400, 500, "white", INK, 1.4, rx=26)
+    f.blk(40, 175, 120, 90, "CVA6", ["RV64 core"], size=17)
+    f.blk(40, 500, 120, 100, "L2 SRAM", ["256 KiB"], size=16)
+    f.rect(230, 165, 150, 450, F_CPU, INK, 1.4)
+    f.t(305, 188, "Ara", 17, bold=True)
+    f.blk(245, 200, 120, 48, "Dispatch / Seq.", size=12)
+    f.blk(245, 258, 120, 48, "VLSU", size=13)
+    for k, y in enumerate((325, 470)):
+        f.rect(245, y, 120, 130, "white", INK, 1.2)
+        f.t(305, y + 18, f"Lane {k}", 13, bold=True)
+        f.blk(255, y + 28, 100, 36, "VRF", size=12)
+        f.blk(255, y + 74, 100, 44, "PQC unit", size=13, fill="#bdbdbd")
+    # thick interface arrows (grey, double)
+    def thick(x0, y0, x1, y1):
+        f.o.append(f'<path d="M{x0},{y0} L{x1},{y1}" stroke="#bbbbbb" stroke-width="9" fill="none" '
+                   f'marker-end="url(#aht)" marker-start="url(#aht)"/>')
+    thick(170, 200, 220, 200)
+    f.t(195, 186, "insn", 11, bold=True)
+    thick(170, 240, 220, 240)
+    f.t(195, 262, "result", 11, bold=True)
+    thick(100, 278, 100, 487)
+    f.t(110, 380, "AXI 64", 12, anchor="start", bold=True)
+    thick(170, 550, 220, 550)
+    f.t(195, 536, "AXI 64", 11, bold=True)
+    # zoom lines from lane 0's PQC unit to the detailed view
+    f.line([(355, 399), (470, 40)], color="#555", sw=1.1, dash="6,4")
+    f.line([(355, 443), (470, 760)], color="#555", sw=1.1, dash="6,4")
+
+    # ---- right: the PQC unit, detailed
+    X, Y, W, H = 470, 40, 1230, 720
+    f.rect(X, Y, W, H, "white", INK, 1.6, rx=40)
+    f.t(1560, 78, "PQC unit (one per lane)", 18, bold=True)
+    # ports on the left
+    f.bus([(X - 25, 150), (530, 150)], 64, frac=0.3, label="PqcA")
+    f.bus([(X - 25, 230), (530, 230)], 64, frac=0.3, label="PqcB")
+    f.bus([(530, 330), (X - 25, 330)], 64, frac=0.7, label="wdata")
+    f.t(X + 2, 368, "+ be 8, addr", 11, anchor="start")
+    f.blk(530, 110, 100, 470, "Gather /\nScatter", size=15)
+    f.o[-2:] = f.o[-2:]  # keep
+    # gather/scatter name on two lines
+    f.o.pop()
+    f.t(580, 340, "Gather /", 15, bold=True)
+    f.t(580, 360, "Scatter", 15, bold=True)
+    f.mem(680, 105, 130, 72, "bufA", ["192 × 64 b"], rows=2, size=14, ssize=11)
+    f.mem(680, 195, 130, 72, "bufB", ["192 × 64 b"], rows=2, size=14, ssize=11)
+    f.bus([(630, 141), (680, 141)], 64, frac=0.5)
+    f.bus([(630, 231), (680, 231)], 64, frac=0.5)
+    f.line([(810, 141), (850, 141)], sw=2.6)
+    f.line([(810, 231), (850, 231)], sw=2.6)
+    f.line([(850, 95), (850, 680)], sw=3.2)
+    f.dot(850, 141, 4.5); f.dot(850, 231, 4.5)
+    f.line([(842, 300), (858, 282)], sw=1.4)
+    f.t(846, 276, "2 × 12,288", 12, bold=True, anchor="end")
+
+    BX = 900
+    rows = [  # (y, name, in, out, stacked count, sub)
+        (85, "Keccak sponge", "≤ 9,472", "≤ 6,720", "× 6", ()),
+        (180, None, "4,096", "4,096", None, ()),
+        (300, "BaseMul-Acc", "2 × 12,288", "4,096", "× 3", ()),
+        (390, None, "≤ 6,720", "≤ 4,105", None, ()),
+        (480, "Encode / Compress", "≤ 12,288", "≤ 12,288", "× 8", ()),
+        (570, "CT compare, CMOV", "≤ 2 × 8,704", "≤ 256", None, ()),
+    ]
+    for y, name, wi, wo, n, sub in rows:
+        h = 60
+        if name:
+            if n:
+                stack(f, BX, y, 260, h, name, n)
+            else:
+                f.blk(BX, y, 260, h, name, size=15)
+        f.bus([(850, y + h / 2), (BX, y + h / 2)], wi, frac=0.5, lsize=11)
+        x_out = 1290 if name is None and y == 180 else BX + 300
+        f.bus([(x_out, y + h / 2), (1360, y + h / 2)], wo, frac=0.45, lsize=11)
+    # NTT core (dashed group, like the paper)
+    f.rect(BX - 10, 162, 400, 98, "none", INK, 1.3, "6,4")
+    f.t(BX + 190, 254, "NTT Core", 14, bold=True)
+    f.blk(BX, 172, 100, 60, "Operand", ["select"], size=13, ssize=13)
+    stack(f, BX + 115, 180, 120, 52, "Butterfly × 16", None, depth=2, size=13)
+    f.blk(BX + 270, 172, 100, 60, "Write-", ["back"], size=13, ssize=13)
+    # samplers
+    f.blk(BX, 390, 125, 60, "Rejection", ["sampler"], size=14, ssize=14)
+    f.blk(BX + 135, 390, 125, 60, "CBD", ["sampler"], size=14, ssize=14)
+    # element-wise path straight from the operand ports
+    f.blk(BX, 660, 260, 60, "Element-wise × 4", size=15)
+    f.line([(500, 150), (500, 690), (BX, 690)], sw=1.6)
+    f.dot(500, 150)
+    f.arrow([(BX - 20, 690), (BX, 690)])
+    f.t(870, 682, "2 × 64", 11, bold=True)
+    f.line([(515, 230), (515, 708), (BX - 20, 708)], sw=1.6)
+    f.arrow([(BX - 20, 708), (BX, 708)])
+    f.dot(515, 230)
+    # result mux, outbuf, word select
+    f.mux(1360, 90, 44, 520, "Result MUX", sel="op", size=13)
+    f.bus([(1404, 350), (1440, 350)])
+    f.t(1422, 340, "12,288", 11, bold=True)
+    f.mem(1440, 310, 120, 80, "outbuf", ["192 × 64 b"], rows=2, size=14, ssize=11)
+    f.mux(1590, 320, 32, 60, "", sel=None)
+    f.bus([(1560, 350), (1590, 350)])
+    f.bus([(1622, 350), (1640, 350), (1640, 300), (1652, 300)])
+    f.mux(1652, 260, 30, 130, "")
+    f.line([(1160, 690), (1667, 690), (1667, 368)], sw=1.6)
+    f.arrow([(1667, 400), (1667, 372)])
+    f.t(1675, 560, "64", 11, bold=True, anchor="start")
+    # output back to the left port (scatter writes the VRF)
+    f.line([(1682, 325), (1700, 325), (1700, 740), (590, 740), (590, 580)], sw=1.6)
+    f.arrow([(590, 600), (590, 582)])
+    f.t(1140, 734, "result word, 64 b per cycle", 12, bold=True)
+    # control
+    f.blk(650, 600, 170, 60, "Control FSM", size=15)
+    f.arrow([(X - 25, 630), (650, 630)], ctrl=True)
+    f.t(X + 2, 620, "Instr.", 12, anchor="start", bold=True)
+    f.arrow([(650, 650), (X - 25, 650)], ctrl=True)
+    f.t(X + 2, 670, "Done", 12, anchor="start", bold=True)
+    f.arrow([(820, 615), (845, 615)], ctrl=True)
+    f.t(735, 690, "start / done / elem_cnt", 11, color=CTRL)
+    f.caption("Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit added to every Ara lane (right).", y=790)
+    f.save("fig1_overview.svg")
+
+
+# ==================================================================== samplers
+def fig_samplers():
+    f = Fig(1500, 700)
+    # (a) rejection sampler
+    f.t(40, 40, "(a) Rejection sampler (uniform matrix A)", 15, anchor="start", bold=True)
+    f.mem(40, 80, 130, 250, "XOF buffer", ["840 B"], rows=8)
+    f.bus([(170, 205), (220, 205)], "6,720", frac=0.5, lsize=11)
+    f.mux(220, 140, 40, 130, "12 B", sel="cycle (0 … 69)", size=11)
+    f.bus([(260, 205), (310, 205)], 96, frac=0.5)
+    f.blk(310, 165, 110, 80, "Split", ["8 × 12 b"], size=14)
+    f.bus([(420, 205), (480, 205)], "8 × 12", frac=0.5, lsize=11)
+    stack(f, 480, 170, 120, 70, "COMP", "× 8", depth=2)
+    f.t(540, 270, "candidate < q (3329)", 11)
+    f.bus([(600, 205), (680, 205)], "8 × 12", frac=0.5, lsize=11)
+    f.blk(680, 150, 150, 110, "Compaction", ["prefix sum,", "order-preserving"], size=15)
+    f.arrow([(600, 228), (640, 228), (640, 240), (680, 240)])
+    f.t(655, 258, "valid 8", 11, bold=True)
+    f.bus([(830, 190), (900, 190)], "8 × 16", frac=0.5, lsize=11)
+    f.bus([(830, 235), (900, 235)], 4, frac=0.5, label="count", lsize=11)
+    f.blk(900, 160, 130, 100, "Take", ["min(count,", "256 − ctr)"], size=15)
+    f.bus([(1030, 205), (1100, 205)], "≤ 8 × 16", frac=0.5, lsize=11)
+    f.mem(1100, 80, 140, 250, "r", ["256 × 16 b"], rows=8)
+    f.blk(940, 300, 110, 50, "ctr", ["9 b"], size=14)
+    f.arrow([(990, 300), (990, 260)], ctrl=True)
+    f.arrow([(1050, 325), (1170, 325), (1170, 330)], ctrl=True)
+    f.t(1110, 316, "write address", 11, color=CTRL)
+    f.bus([(1240, 205), (1330, 205)], "4,096 + 9", frac=0.5, lsize=11, label="r, ctr")
+    f.t(700, 380, "12 bytes (8 candidates) per cycle; at most 70 cycles for the 840-byte buffer; stops when 256 coefficients are accepted.",
+        13, italic=True)
+
+    # (b) CBD sampler
+    f.t(40, 440, "(b) Centred binomial sampler, η = 2 (noise polynomials)", 15, anchor="start", bold=True)
+    f.mem(40, 480, 130, 160, "PRF output", ["128 B"], rows=5)
+    f.bus([(170, 560), (230, 560)], "1,024", frac=0.5, lsize=11)
+    f.blk(230, 520, 110, 80, "Split", ["256 × 4 b"], size=14)
+    f.bus([(340, 545), (420, 545)], 2, frac=0.5)
+    f.bus([(340, 580), (420, 580)], 2, frac=0.5, side=-1)
+    f.blk(420, 520, 70, 40, "HW", size=14)
+    f.blk(420, 565, 70, 40, "HW", size=14)
+    f.bus([(490, 540), (560, 540), (560, 552), (580, 552)], 2, frac=0.5)
+    f.bus([(490, 585), (560, 585), (560, 572), (580, 572)], 2, frac=0.5, side=-1)
+    f.circle_op(594, 562, "−")
+    f.bus([(608, 562), (690, 562)], 16, frac=0.6)
+    f.rect(400, 495, 230, 125, "none", INK, 1.2, "6,4")
+    f.t(515, 489, "× 256 (all in one cycle)", 12, bold=True)
+    f.mem(690, 480, 140, 160, "r", ["256 × 16 b"], rows=5)
+    f.bus([(830, 560), (920, 560)], "4,096", frac=0.5, lsize=11)
+    f.blk(980, 500, 120, 40, "HW", size=14)
+    f.t(1110, 526, "Hamming weight of 2 bits (0, 1 or 2)", 13, anchor="start")
+    f.blk(980, 560, 120, 40, "COMP", size=14)
+    f.t(1110, 586, "comparator with q = 3329", 13, anchor="start")
+    f.rect(960, 485, 450, 130, "none", INK, 1.0)
+    f.t(975, 480, "Legend", 12, bold=True, anchor="start")
+    f.caption("Fig. 6.  (a) Rejection sampler with 8 parallel comparators; (b) centred binomial sampler for η = 2.", y=680)
+    f.save("fig_samplers.svg")
+
+
+# ---------------------------------------------------------------- numbering
+ORDER = [  # (generator output, final file, figure number before -> after)
+    ("fig1_overview.svg", "fig1_overview.svg", None),
+    ("fig1_system.svg", "fig2_system.svg", 1),
+    ("fig2_lane.svg", "fig3_lane.svg", 2),
+    ("fig3_pqc_unit.svg", "fig4_pqc_unit.svg", 3),
+    ("fig4_keccak.svg", "fig5_keccak.svg", 4),
+    ("fig_samplers.svg", "fig6_samplers.svg", None),
+    ("fig5_ntt.svg", "fig7_ntt.svg", 5),
+    ("fig6_basemul.svg", "fig8_basemul.svg", 6),
+    ("fig7_control.svg", "fig9_control.svg", 7),
+]
+RENUM = [(7, 9), (6, 8), (5, 7), (4, 5), (3, 4), (2, 3), (1, 2)]
+
+
+def renumber():
+    """Apply the final figure numbers to captions and cross references."""
+    for src, dst, old in ORDER:
+        path = os.path.join(HERE, src)
+        txt = open(path).read()
+        if old is not None:
+            for a, b in RENUM:
+                txt = txt.replace(f"Fig. {a}.", f"Fig. @{b}.").replace(f"(Fig. {a})", f"(Fig. @{b})")
+            txt = txt.replace("Fig. @", "Fig. ")
+        os.remove(path)
+        with open(os.path.join(HERE, dst), "w") as fh:
+            fh.write(txt)
+
+
 if __name__ == "__main__":
-    fig1(); fig2(); fig3(); fig4(); fig5(); fig6(); fig7(); tables()
+    fig_overview(); fig1(); fig2(); fig3(); fig4(); fig_samplers(); fig5(); fig6(); fig7(); tables()
+    renumber()
     print("written")

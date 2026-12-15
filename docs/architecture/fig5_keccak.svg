@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="960" viewBox="0 0 1500 960" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="960" viewBox="0 0 1500 960" font-family="Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker><marker id="aht" viewBox="0 0 10 10" refX="6" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9a9a"/></marker></defs>
 <rect width="1500" height="960" fill="white"/>
 <text x="60" y="50" font-size="15" text-anchor="start" fill="#1b1b1b" font-weight="bold">(a) Sponge wrapper (one instance per hash call site)</text>
-<rect x="40" y="90" width="150" height="200" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="40" y="90" width="150" height="200" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="115.0" y="109" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">in_bytes</text>
 <text x="115.0" y="126" font-size="12" text-anchor="middle" fill="#1b1b1b">8 · IN_LEN b</text>
 <path d="M40,132 L190,132" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -21,7 +21,7 @@
 <path d="M300,190 L370,190" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M329.0,197.0 L341.0,183.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="335.0" y="180.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">r</text>
-<rect x="370" y="150" width="150" height="80" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="370" y="150" width="150" height="80" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="445.0" y="180.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Pad</text>
 <text x="445.0" y="198.8" font-size="11" text-anchor="middle" fill="#1b1b1b">PAD_BYTE, 0x80</text>
 <text x="445.0" y="212.8" font-size="11" text-anchor="middle" fill="#1b1b1b">(last block only)</text>
@@ -33,7 +33,7 @@
 <path d="M614,190 L700,190" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M651.0,197.0 L663.0,183.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="657.0" y="180.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
-<rect x="700" y="110" width="150" height="160" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="700" y="110" width="150" height="160" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="775.0" y="129" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">state</text>
 <text x="775.0" y="146" font-size="12" text-anchor="middle" fill="#1b1b1b">1600 b</text>
 <path d="M700,152 L850,152" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -48,7 +48,7 @@
 <path d="M884.0,197.0 L896.0,183.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="890.0" y="180.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
 <text x="890.0" y="210.0" font-size="11" text-anchor="middle" fill="#333">perm_start</text>
-<rect x="930" y="140" width="200" height="100" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="930" y="140" width="200" height="100" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="179.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Keccak-f[1600]</text>
 <text x="1030.0" y="198.8" font-size="12" text-anchor="middle" fill="#1b1b1b">24 rounds, 1 / cycle</text>
 <text x="1030.0" y="213.8" font-size="12" text-anchor="middle" fill="#1b1b1b">(b) below</text>
@@ -59,7 +59,7 @@
 <path d="M1169.0,197.0 L1181.0,183.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1175.0" y="180.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">r</text>
 <text x="1175.0" y="210.0" font-size="11" text-anchor="middle" fill="#333">squeeze</text>
-<rect x="1220" y="110" width="230" height="160" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1220" y="110" width="230" height="160" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1335.0" y="129" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">out_bytes</text>
 <text x="1335.0" y="145" font-size="11" text-anchor="middle" fill="#1b1b1b">8 · OUT_LEN b</text>
 <text x="1335.0" y="159" font-size="11" text-anchor="middle" fill="#1b1b1b">written one rate block at a time</text>
@@ -78,7 +78,7 @@
 <path d="M113.0,654 L113.0,609.2" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
 <text x="113.0" y="668" font-size="12" text-anchor="middle" fill="#6a6a6a">start</text>
 <path d="M136,560 L190,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="190" y="480" width="140" height="160" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="190" y="480" width="140" height="160" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="260.0" y="499" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">st_q</text>
 <text x="260.0" y="516" font-size="12" text-anchor="middle" fill="#1b1b1b">1600 b</text>
 <path d="M190,522 L330,522" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -89,23 +89,23 @@
 <path d="M330,560 L400,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M359.0,567.0 L371.0,553.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="365.0" y="550.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
-<rect x="400" y="515" width="120" height="90" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="400" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="460.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">θ</text>
 <text x="460.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">column parity</text>
 <path d="M520,560 L565,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="565" y="515" width="120" height="90" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="565" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="625.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">ρ</text>
 <text x="625.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">lane rotate</text>
 <path d="M685,560 L730,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="730" y="515" width="120" height="90" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="730" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="790.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">π</text>
 <text x="790.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">lane permute</text>
 <path d="M850,560 L895,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="895" y="515" width="120" height="90" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="895" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="955.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">χ</text>
 <text x="955.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">non-linear</text>
 <path d="M1015,560 L1060,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="1060" y="515" width="120" height="90" rx="0" fill="#dce9f5" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1060" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1120.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">ι</text>
 <text x="1120.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">add RC</text>
 <path d="M1180,560 L1240,560 L1240,680 L60,680 L60,590 L90,590" fill="none" stroke="#1b1b1b" stroke-width="1.8"/>
@@ -117,7 +117,7 @@
 <path d="M1279.0,567.0 L1291.0,553.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1285.0" y="550.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
 <text x="1285.0" y="580.0" font-size="11" text-anchor="middle" fill="#333">state_out</text>
-<rect x="1060" y="760" width="140" height="80" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1060" y="760" width="140" height="80" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1130.0" y="779" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">RC ROM</text>
 <text x="1130.0" y="796" font-size="12" text-anchor="middle" fill="#1b1b1b">24 × 64 b</text>
 <path d="M1060,802 L1200,802" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -125,7 +125,7 @@
 <path d="M1130,760 L1130,605" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M1124.0,689.5 L1136.0,675.5" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1140.0" y="686.5" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">64</text>
-<rect x="820" y="770" width="170" height="60" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="820" y="770" width="170" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="905.0" y="797.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Round counter</text>
 <text x="905.0" y="815.8" font-size="11" text-anchor="middle" fill="#1b1b1b">5 b, 0 … 23</text>
 <path d="M990,800 L1060,800" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
@@ -175,5 +175,5 @@
 <text x="470.0" y="874" font-size="12" text-anchor="middle" fill="#1b1b1b">0x1F</text>
 <text x="530.0" y="874" font-size="12" text-anchor="middle" fill="#1b1b1b">9</text>
 <path d="M40,886 L560,886" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
-<text x="750.0" y="935" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 4.  (a) Keccak sponge used for SHA3-256/512 and SHAKE128/256; (b) the Keccak-f[1600] permutation core.</text>
+<text x="750.0" y="935" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 5.  (a) Keccak sponge used for SHA3-256/512 and SHAKE128/256; (b) the Keccak-f[1600] permutation core.</text>
 </svg>

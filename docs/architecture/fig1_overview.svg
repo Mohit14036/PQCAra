@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="800" viewBox="0 0 1720 800" font-family="Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker><marker id="aht" viewBox="0 0 10 10" refX="6" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9a9a"/></marker></defs>
+<rect width="1720" height="800" fill="white"/>
+<rect x="20" y="140" width="400" height="500" rx="26" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="40" y="175" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="100.0" y="217.94" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CVA6</text>
+<text x="100.0" y="236.94" font-size="12" text-anchor="middle" fill="#1b1b1b">RV64 core</text>
+<rect x="40" y="500" width="120" height="100" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="100.0" y="547.62" font-size="16" text-anchor="middle" fill="#1b1b1b" font-weight="bold">L2 SRAM</text>
+<text x="100.0" y="566.62" font-size="12" text-anchor="middle" fill="#1b1b1b">256 KiB</text>
+<rect x="230" y="165" width="150" height="450" rx="0" fill="#f6f6f6" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305" y="188" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Ara</text>
+<rect x="245" y="200" width="120" height="48" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="227.84" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Dispatch / Seq.</text>
+<rect x="245" y="258" width="120" height="48" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="286.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VLSU</text>
+<rect x="245" y="325" width="120" height="130" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.2"/>
+<text x="305" y="343" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Lane 0</text>
+<rect x="255" y="353" width="100" height="36" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="374.84" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF</text>
+<rect x="255" y="399" width="100" height="44" rx="0" fill="#bdbdbd" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="425.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
+<rect x="245" y="470" width="120" height="130" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.2"/>
+<text x="305" y="488" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Lane 1</text>
+<rect x="255" y="498" width="100" height="36" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="519.84" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF</text>
+<rect x="255" y="544" width="100" height="44" rx="0" fill="#bdbdbd" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="305.0" y="570.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
+<path d="M170,200 L220,200" stroke="#bbbbbb" stroke-width="9" fill="none" marker-end="url(#aht)" marker-start="url(#aht)"/>
+<text x="195" y="186" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">insn</text>
+<path d="M170,240 L220,240" stroke="#bbbbbb" stroke-width="9" fill="none" marker-end="url(#aht)" marker-start="url(#aht)"/>
+<text x="195" y="262" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">result</text>
+<path d="M100,278 L100,487" stroke="#bbbbbb" stroke-width="9" fill="none" marker-end="url(#aht)" marker-start="url(#aht)"/>
+<text x="110" y="380" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">AXI 64</text>
+<path d="M170,550 L220,550" stroke="#bbbbbb" stroke-width="9" fill="none" marker-end="url(#aht)" marker-start="url(#aht)"/>
+<text x="195" y="536" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">AXI 64</text>
+<path d="M355,399 L470,40" fill="none" stroke="#555" stroke-width="1.1" stroke-dasharray="6,4"/>
+<path d="M355,443 L470,760" fill="none" stroke="#555" stroke-width="1.1" stroke-dasharray="6,4"/>
+<rect x="470" y="40" width="1230" height="720" rx="40" fill="white" stroke="#1b1b1b" stroke-width="1.6"/>
+<text x="1560" y="78" font-size="18" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit (one per lane)</text>
+<path d="M445,150 L530,150" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M464.5,157.0 L476.5,143.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="470.5" y="140.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<text x="470.5" y="170.0" font-size="11" text-anchor="middle" fill="#333">PqcA</text>
+<path d="M445,230 L530,230" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M464.5,237.0 L476.5,223.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="470.5" y="220.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<text x="470.5" y="250.0" font-size="11" text-anchor="middle" fill="#333">PqcB</text>
+<path d="M530,330 L445,330" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M464.5,337.0 L476.5,323.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="470.5" y="320.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<text x="470.5" y="350.0" font-size="11" text-anchor="middle" fill="#333">wdata</text>
+<text x="472" y="368" font-size="11" text-anchor="start" fill="#1b1b1b">+ be 8, addr</text>
+<rect x="530" y="110" width="100" height="470" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="580" y="340" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Gather /</text>
+<text x="580" y="360" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Scatter</text>
+<rect x="680" y="105" width="130" height="72" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="745.0" y="123" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">bufA</text>
+<text x="745.0" y="139" font-size="11" text-anchor="middle" fill="#1b1b1b">192 × 64 b</text>
+<path d="M680,145 L810,145" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M680,161.0 L810,161.0" fill="none" stroke="#888" stroke-width="0.6"/>
+<rect x="680" y="195" width="130" height="72" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="745.0" y="213" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">bufB</text>
+<text x="745.0" y="229" font-size="11" text-anchor="middle" fill="#1b1b1b">192 × 64 b</text>
+<path d="M680,235 L810,235" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M680,251.0 L810,251.0" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M630,141 L680,141" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M649.0,148.0 L661.0,134.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="655.0" y="131.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<path d="M630,231 L680,231" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M649.0,238.0 L661.0,224.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="655.0" y="221.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<path d="M810,141 L850,141" fill="none" stroke="#1b1b1b" stroke-width="2.6"/>
+<path d="M810,231 L850,231" fill="none" stroke="#1b1b1b" stroke-width="2.6"/>
+<path d="M850,95 L850,680" fill="none" stroke="#1b1b1b" stroke-width="3.2"/>
+<circle cx="850" cy="141" r="4.5" fill="#1b1b1b"/>
+<circle cx="850" cy="231" r="4.5" fill="#1b1b1b"/>
+<path d="M842,300 L858,282" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="846" y="276" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">2 × 12,288</text>
+<rect x="914" y="71" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="78" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="85" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1030.0" y="119.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Keccak sponge</text>
+<text x="1178" y="83" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 6</text>
+<path d="M850,115.0 L900,115.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,122.0 L881.0,108.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="105.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 9,472</text>
+<path d="M1200,115.0 L1360,115.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1266.0,122.0 L1278.0,108.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1272.0" y="105.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 6,720</text>
+<path d="M850,210.0 L900,210.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,217.0 L881.0,203.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="200.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4,096</text>
+<path d="M1290,210.0 L1360,210.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1315.5,217.0 L1327.5,203.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1321.5" y="200.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4,096</text>
+<rect x="914" y="286" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="293" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="300" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1030.0" y="334.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">BaseMul-Acc</text>
+<text x="1178" y="298" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 3</text>
+<path d="M850,330.0 L900,330.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,337.0 L881.0,323.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="320.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">2 × 12,288</text>
+<path d="M1200,330.0 L1360,330.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1266.0,337.0 L1278.0,323.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1272.0" y="320.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4,096</text>
+<path d="M850,420.0 L900,420.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,427.0 L881.0,413.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="410.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 6,720</text>
+<path d="M1200,420.0 L1360,420.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1266.0,427.0 L1278.0,413.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1272.0" y="410.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 4,105</text>
+<rect x="914" y="466" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="473" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="480" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1030.0" y="514.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Encode / Compress</text>
+<text x="1178" y="478" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 8</text>
+<path d="M850,510.0 L900,510.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,517.0 L881.0,503.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="500.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 12,288</text>
+<path d="M1200,510.0 L1360,510.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1266.0,517.0 L1278.0,503.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1272.0" y="500.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 12,288</text>
+<rect x="900" y="570" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1030.0" y="604.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CT compare, CMOV</text>
+<path d="M850,600.0 L900,600.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M869.0,607.0 L881.0,593.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="875.0" y="590.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 2 × 8,704</text>
+<path d="M1200,600.0 L1360,600.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1266.0,607.0 L1278.0,593.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1272.0" y="590.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 256</text>
+<rect x="890" y="162" width="400" height="98" rx="0" fill="none" stroke="#1b1b1b" stroke-width="1.3" stroke-dasharray="6,4"/>
+<text x="1090" y="254" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">NTT Core</text>
+<rect x="900" y="172" width="100" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="950.0" y="198.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Operand</text>
+<text x="950.0" y="218.16" font-size="13" text-anchor="middle" fill="#1b1b1b">select</text>
+<rect x="1029" y="166" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1022" y="173" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1015" y="180" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1075.0" y="210.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Butterfly × 16</text>
+<rect x="1170" y="172" width="100" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1220.0" y="198.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Write-</text>
+<text x="1220.0" y="218.16" font-size="13" text-anchor="middle" fill="#1b1b1b">back</text>
+<rect x="900" y="390" width="125" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="962.5" y="415.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Rejection</text>
+<text x="962.5" y="436.98" font-size="14" text-anchor="middle" fill="#1b1b1b">sampler</text>
+<rect x="1035" y="390" width="125" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1097.5" y="415.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CBD</text>
+<text x="1097.5" y="436.98" font-size="14" text-anchor="middle" fill="#1b1b1b">sampler</text>
+<rect x="900" y="660" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1030.0" y="694.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Element-wise × 4</text>
+<path d="M500,150 L500,690 L900,690" fill="none" stroke="#1b1b1b" stroke-width="1.6"/>
+<circle cx="500" cy="150" r="3.5" fill="#1b1b1b"/>
+<path d="M880,690 L900,690" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="870" y="682" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">2 × 64</text>
+<path d="M515,230 L515,708 L880,708" fill="none" stroke="#1b1b1b" stroke-width="1.6"/>
+<path d="M880,708 L900,708" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<circle cx="515" cy="230" r="3.5" fill="#1b1b1b"/>
+<polygon points="1360,90 1404,183.6 1404,516.4 1360,610" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1386.0" y="350.0" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold" transform="rotate(-90 1386.0 350.0)">Result MUX</text>
+<path d="M1382.0,644 L1382.0,563.2" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<text x="1382.0" y="658" font-size="12" text-anchor="middle" fill="#6a6a6a">op</text>
+<path d="M1404,350 L1440,350" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="1422" y="340" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">12,288</text>
+<rect x="1440" y="310" width="120" height="80" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1500.0" y="328" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">outbuf</text>
+<text x="1500.0" y="344" font-size="11" text-anchor="middle" fill="#1b1b1b">192 × 64 b</text>
+<path d="M1440,350 L1560,350" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M1440,370.0 L1560,370.0" fill="none" stroke="#888" stroke-width="0.6"/>
+<polygon points="1590,320 1622,330.8 1622,369.2 1590,380" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M1560,350 L1590,350" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1622,350 L1640,350 L1640,300 L1652,300" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<polygon points="1652,260 1682,283.4 1682,366.6 1652,390" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M1160,690 L1667,690 L1667,368" fill="none" stroke="#1b1b1b" stroke-width="1.6"/>
+<path d="M1667,400 L1667,372" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1675" y="560" font-size="11" text-anchor="start" fill="#1b1b1b" font-weight="bold">64</text>
+<path d="M1682,325 L1700,325 L1700,740 L590,740 L590,580" fill="none" stroke="#1b1b1b" stroke-width="1.6"/>
+<path d="M590,600 L590,582" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1140" y="734" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">result word, 64 b per cycle</text>
+<rect x="650" y="600" width="170" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="735.0" y="634.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Control FSM</text>
+<path d="M445,630 L650,630" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<text x="472" y="620" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">Instr.</text>
+<path d="M650,650 L445,650" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<text x="472" y="670" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">Done</text>
+<path d="M820,615 L845,615" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<text x="735" y="690" font-size="11" text-anchor="middle" fill="#6a6a6a">start / done / elem_cnt</text>
+<text x="860.0" y="790" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit added to every Ara lane (right).</text>
+</svg>
