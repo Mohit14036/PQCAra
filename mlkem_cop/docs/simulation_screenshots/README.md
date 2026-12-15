@@ -21,6 +21,22 @@ the 25 MHz Artix-7 clock (40 ns per cycle), starting at the first traced cycle.
 | `06_lsu_pstore.png` | PSTORE: rows read from the poly memory, compress/pack, and AXI write bursts. |
 | `07_dual_issue.png` | Dual issue: NTTs on the poly slot run while the memory slot runs Keccak NOISE sampling, with CV-X-IF instructions arriving and the slot hazard check. |
 
+## Full ML-KEM simulation (GTKWave)
+
+Whole-run trace of `power_bench` (ML-KEM-768 KeyGen, Encaps and Decaps, four
+rounds, 112,476 cycles) on the same SoC model, recorded with
+`SAIF_FILE=full.fst SAIF_START=0 Vmlkem_soc_top +MEM_INIT=pb3.hex` (34 MB, not
+stored here; `tools/shots_full.py` produces the views). Cycle numbers are those
+of `rdcycle`; 25 MHz clock, 40 ns per cycle.
+
+| File | Shows |
+|---|---|
+| `20_full_run_all_rounds.png` | All four rounds of KeyGen / Encaps / Decaps, 0 to 4.5 ms: CV-X-IF issue, work-queue level, memory-side slot (opcode: 07 GENA, 08 NOISE, 02 PLOAD, 03 PSTORE, 05/06 KABSORB/KSQUEEZE), LSU, Keccak core, poly slot (09 NTT, 0A INTT, 0B BASEMUL, 0C PADD), AXI ownership. |
+| `21_full_keygen.png` | KeyGen, cycles 30,328 to 35,387 (5,059 cycles). |
+| `22_full_encaps.png` | Encaps, cycles 35,387 to 39,932 (4,545 cycles). |
+| `23_full_decaps.png` | Decaps, cycles 39,932 to 47,914 (7,982 cycles), including the re-encryption and the final compare. |
+| `24_full_one_round_keygen_encaps_decaps.png` | One round of the three operations in a row (17,586 cycles). |
+
 ## Test runs (terminal)
 
 | File | Run |
