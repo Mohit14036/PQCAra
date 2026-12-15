@@ -1,0 +1,6 @@
+mlkem_full_proj/
+*.jou
+*.log
+.Xil/
+compile_only.tcl
+co.out

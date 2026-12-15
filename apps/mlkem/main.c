@@ -207,6 +207,15 @@ static void check(const char *what, int addr, const unsigned char *want, int n) 
   else printf("%s: byte-exact vs NIST KAT\n", what);
 }
 
+// Print an object as hex (first `show` bytes of its `n` bytes), so a
+// simulation log shows the actual inputs and outputs of each operation.
+static void dump(const char *what, int addr, int n, int show) {
+  l_get(chk_buf, addr, n);
+  printf("  %-10s (%4d B): ", what, n);
+  for (int i = 0; i < show && i < n; i++) printf("%02x", chk_buf[i]);
+  printf(show < n ? " ...\n" : "\n");
+}
+
 int main(void) {
   // Each phase is timed on its own: the correctness checks print over the
   // slow serial port and are kept outside every timed window.
@@ -220,6 +229,11 @@ int main(void) {
   prog_keygen();
   MARK(2001);
   c_keygen = get_cycle_count() - t;
+  printf("KeyGen   input  -> output\n");
+  dump("d", M_KG_D, 32, 32);
+  dump("z", M_KG_Z, 32, 32);
+  dump("pk", M_PK_O, 1184, 32);
+  dump("sk", M_SK_O, 2400, 32);
   check("KeyGen pk (1184 B)", M_PK_O, KAT_PK, 1184);
   check("KeyGen sk (2400 B)", M_SK_O, KAT_SK, 2400);
 
@@ -229,6 +243,10 @@ int main(void) {
   prog_encaps();
   MARK(2003);
   c_encaps = get_cycle_count() - t;
+  printf("Encaps   input  -> output\n");
+  dump("m", M_M_IN, 32, 32);
+  dump("ct", M_CT_E, 1088, 32);
+  dump("ss", M_SS_E, 32, 32);
   check("Encaps ct (1088 B)", M_CT_E, KAT_CT, 1088);
   check("Encaps ss (32 B)", M_SS_E, KAT_SS, 32);
 
@@ -238,6 +256,8 @@ int main(void) {
   prog_decaps();
   MARK(2005);
   c_decaps = get_cycle_count() - t;
+  printf("Decaps   input (sk, ct above) -> output\n");
+  dump("ss", M_SS_D, 32, 32);
   check("Decaps(valid) ss", M_SS_D, KAT_SSDEC, 32);
   {
     uint8_t x[32], y[32];
