@@ -27,6 +27,7 @@ Full specification, measured cycles and status: [mlkem_cop/docs/SPEC.md](mlkem_c
 | File | Content |
 |---|---|
 | [docs/reports/MLKEM_CoProcessor_Figures.pdf](mlkem_cop/docs/reports/MLKEM_CoProcessor_Figures.pdf) | architecture figures (system, lane, multiplier, NTT dataflow, Keccak and samplers, LSU and encoding) with detailed appendix pages |
+| [docs/reports/MLKEM_SoC_Power_GOPS.pdf](mlkem_cop/docs/reports/MLKEM_SoC_Power_GOPS.pdf) | SoC with on-chip memory: power from ML-KEM switching activity, GOPS, energy per operation, comparison with published designs |
 | [docs/reports/Phase10_Implementation_vs_Papers.pdf](mlkem_cop/docs/reports/Phase10_Implementation_vs_Papers.pdf) | implementation results compared with published designs |
 | [docs/reports/Phase10_vs_VPQC.pdf](mlkem_cop/docs/reports/Phase10_vs_VPQC.pdf) | design comparison with VPQC |
 | [docs/reports/Ara_vs_CoProcessor.pdf](mlkem_cop/docs/reports/Ara_vs_CoProcessor.pdf) | the co-processor against the Ara vector unit of `main` |
