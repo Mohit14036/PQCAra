@@ -10,12 +10,27 @@ Full specification, measured cycles and status: [mlkem_cop/docs/SPEC.md](mlkem_c
 
 ## Status
 
-- Phases 1-8 pass in CVA6 Verilator simulation: 100/100 NIST KATs for
-  ML-KEM-768, KATs with interrupts on, and the unit tests of every instruction.
-- Phase 9 (synthesis) is in progress. The poly unit and the load/store unit
-  were pipelined for timing, and all CVA6 tests still pass with them
-  (KeyGen 9,900 / Encaps 10,089 / Decaps 16,144 CPU cycles). Place-and-route
-  results are still to come.
+- Phase 10 (vector co-processor in the style of VPQC: 8 butterfly lanes, Keccak at
+  two rounds per cycle, two instructions in flight) passes every CVA6 test and
+  100/100 NIST KATs. ML-KEM-768 on CVA6: KeyGen 5,013 / Encaps 4,548 /
+  Decaps 7,984 cycles.
+- FPGA implementation (Vivado 2022.2, place and route):
+  - CVA6 + co-processor meets 25 MHz on Artix-7 200T and 66.7 MHz on Alveo U250.
+  - Co-processor alone reaches 65 MHz on Artix-7 and 252 MHz on U250.
+- SoC with on-chip memory (`mlkem_cop/soc`): CVA6, co-processor, AXI crossbar,
+  256 KiB BRAM and a UART. It runs ML-KEM from BRAM in simulation and meets
+  25 MHz (Artix-7) and 66.7 MHz (U250). Power is computed from SAIF switching
+  activity recorded while ML-KEM runs.
+
+## Documents
+
+| File | Content |
+|---|---|
+| [docs/reports/MLKEM_CoProcessor_Figures.pdf](mlkem_cop/docs/reports/MLKEM_CoProcessor_Figures.pdf) | architecture figures (system, lane, multiplier, NTT dataflow, Keccak and samplers, LSU and encoding) with detailed appendix pages |
+| [docs/reports/Phase10_Implementation_vs_Papers.pdf](mlkem_cop/docs/reports/Phase10_Implementation_vs_Papers.pdf) | implementation results compared with published designs |
+| [docs/reports/Phase10_vs_VPQC.pdf](mlkem_cop/docs/reports/Phase10_vs_VPQC.pdf) | design comparison with VPQC |
+| [docs/reports/Ara_vs_CoProcessor.pdf](mlkem_cop/docs/reports/Ara_vs_CoProcessor.pdf) | the co-processor against the Ara vector unit of `main` |
+| [docs/vivado_screenshots](mlkem_cop/docs/vivado_screenshots) | Vivado GUI views of the implemented designs (placement, timing, utilization, power) |
 
 ## Layout
 
@@ -25,7 +40,10 @@ Full specification, measured cycles and status: [mlkem_cop/docs/SPEC.md](mlkem_c
 | `mlkem_cop/hardware/tb` | unit testbenches (poly unit, Keccak unit) |
 | `mlkem_cop/sw` | driver header, `mlkem.h` API on the co-processor, tests, host emulator |
 | `mlkem_cop/scripts` | run one test or the regression on CVA6 in Verilator |
-| `mlkem_cop/synth` | Vivado out-of-context synthesis flow |
+| `mlkem_cop/synth` | Vivado out-of-context synthesis and implementation flow |
+| `mlkem_cop/soc` | SoC with BRAM and UART: RTL, Verilator model, Vivado and power scripts |
+| `mlkem_cop/power` | SAIF tracing of the test harness, SAIF name remapping for Vivado |
+| `mlkem_cop/docs/figures` | Python (reportlab) sources of the architecture figures |
 | `mlkem_c` | C reference implementation (used by the tests) |
 | `pqc_cva6/cva6-mlkem.patch` | changes to CVA6, including the new `mlkem_cv64a6` target |
 | `pqc_cva6/config` | tool settings for CVA6's cook.py flow |
