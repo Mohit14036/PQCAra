@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker></defs>
+<rect width="1500" height="940" fill="white"/>
+<text x="60" y="50" font-size="15" text-anchor="start" fill="#1b1b1b" font-weight="bold">(a) NTT core (forward NTT; the inverse NTT core has the same structure)</text>
+<path d="M0,250 L60,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M21.0,257.0 L33.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="27.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4096</text>
+<text x="27.0" y="270.0" font-size="11" text-anchor="middle" fill="#333">bufA</text>
+<rect x="60" y="110" width="170" height="280" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="145.0" y="129" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Coefficients</text>
+<text x="145.0" y="146" font-size="12" text-anchor="middle" fill="#1b1b1b">256 × 16 b registers</text>
+<path d="M60,152 L230,152" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M60,171.83333333333334 L230,171.83333333333334" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,191.66666666666666 L230,191.66666666666666" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,211.5 L230,211.5" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,231.33333333333331 L230,231.33333333333331" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,251.16666666666666 L230,251.16666666666666" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,271.0 L230,271.0" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,290.8333333333333 L230,290.8333333333333" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,310.66666666666663 L230,310.66666666666663" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,330.5 L230,330.5" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,350.3333333333333 L230,350.3333333333333" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M60,370.16666666666663 L230,370.16666666666663" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M230,250 L290,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M254.0,257.0 L266.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="260.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4096</text>
+<rect x="290" y="110" width="160" height="280" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="370.0" y="217.3" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Operand select</text>
+<text x="370.0" y="236.3" font-size="12" text-anchor="middle" fill="#1b1b1b">pick r[j], r[j+len]</text>
+<text x="370.0" y="251.3" font-size="12" text-anchor="middle" fill="#1b1b1b">for 16 butterflies</text>
+<text x="370.0" y="266.3" font-size="12" text-anchor="middle" fill="#1b1b1b"></text>
+<text x="370.0" y="281.3" font-size="12" text-anchor="middle" fill="#1b1b1b">j = 2L·(b / L)</text>
+<text x="370.0" y="296.3" font-size="12" text-anchor="middle" fill="#1b1b1b">    + (b mod L)</text>
+<path d="M450,250 L520,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M479.0,257.0 L491.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="485.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16×32</text>
+<rect x="540" y="140" width="300" height="240" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="530" y="130" width="300" height="240" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="520" y="120" width="300" height="240" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="520" y="120" width="300" height="240" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="670.0" y="230.44" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Butterfly × 16</text>
+<text x="670.0" y="249.44" font-size="12" text-anchor="middle" fill="#1b1b1b">Cooley–Tukey, 4-stage pipeline</text>
+<text x="670.0" y="264.44" font-size="12" text-anchor="middle" fill="#1b1b1b">(b) below</text>
+<path d="M850,250 L920,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M879.0,257.0 L891.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="885.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16×32</text>
+<rect x="920" y="110" width="170" height="280" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1005.0" y="224.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Write-back</text>
+<text x="1005.0" y="243.8" font-size="12" text-anchor="middle" fill="#1b1b1b">per-coefficient</text>
+<text x="1005.0" y="258.8" font-size="12" text-anchor="middle" fill="#1b1b1b">write enable and</text>
+<text x="1005.0" y="273.8" font-size="12" text-anchor="middle" fill="#1b1b1b">source select</text>
+<text x="1005.0" y="288.8" font-size="12" text-anchor="middle" fill="#1b1b1b">(registered)</text>
+<path d="M1005,110 L1005,80 L145,80 L145,110" fill="none" stroke="#1b1b1b" stroke-width="1.8"/>
+<path d="M145,95 L145,110" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M567,88 L583,72" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="575" y="66" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4096</text>
+<path d="M1090,250 L1180,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1129.0,257.0 L1141.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1135.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4096</text>
+<text x="1135.0" y="270.0" font-size="11" text-anchor="middle" fill="#333">coeffs_out</text>
+<rect x="520" y="430" width="170" height="90" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="605.0" y="449" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Zeta ROM</text>
+<text x="605.0" y="466" font-size="12" text-anchor="middle" fill="#1b1b1b">128 × 16 b</text>
+<path d="M520,472 L690,472" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<path d="M520,496.0 L690,496.0" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M605,430 L605,385" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M599.0,414.5 L611.0,400.5" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="615.0" y="411.5" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">16×16</text>
+<rect x="60" y="430" width="390" height="90" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="255.0" y="464.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Layer / index control</text>
+<text x="255.0" y="483.8" font-size="12" text-anchor="middle" fill="#1b1b1b">layer l = 0 … 6,  len L = 128 &gt;&gt; l</text>
+<text x="255.0" y="498.8" font-size="12" text-anchor="middle" fill="#1b1b1b">b = 0 … 127 (16 per cycle),  zeta k = 2^l + b / L</text>
+<path d="M450,475 L520,475" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<path d="M370,430 L370,390" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<rect x="1230" y="110" width="245" height="280" rx="0" fill="#f7f7f7" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1352.5" y="194.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Schedule</text>
+<text x="1352.5" y="213.8" font-size="12" text-anchor="middle" fill="#1b1b1b">7 layers</text>
+<text x="1352.5" y="228.8" font-size="12" text-anchor="middle" fill="#1b1b1b">× (128 / 16 = 8 issue cycles</text>
+<text x="1352.5" y="243.8" font-size="12" text-anchor="middle" fill="#1b1b1b">+ 4 drain cycles)</text>
+<text x="1352.5" y="258.8" font-size="12" text-anchor="middle" fill="#1b1b1b"></text>
+<text x="1352.5" y="273.8" font-size="12" text-anchor="middle" fill="#1b1b1b">Inverse NTT: Gentleman–</text>
+<text x="1352.5" y="288.8" font-size="12" text-anchor="middle" fill="#1b1b1b">Sande butterflies, then</text>
+<text x="1352.5" y="303.8" font-size="12" text-anchor="middle" fill="#1b1b1b">scale by f = 1441</text>
+<text x="1352.5" y="318.8" font-size="12" text-anchor="middle" fill="#1b1b1b">(16 per cycle)</text>
+<text x="60" y="590" font-size="15" text-anchor="start" fill="#1b1b1b" font-weight="bold">(b) One butterfly:  t = fqmul(ζ, r[j+len]),   r[j] ← r[j] + t,   r[j+len] ← r[j] − t</text>
+<text x="40" y="670" font-size="13" text-anchor="start" fill="#1b1b1b">r[j+len]</text>
+<text x="40" y="750" font-size="13" text-anchor="start" fill="#1b1b1b">ζ</text>
+<text x="40" y="840" font-size="13" text-anchor="start" fill="#1b1b1b">r[j]</text>
+<rect x="125" y="650" width="10" height="210" rx="0" fill="#d9d9d9" stroke="#1b1b1b" stroke-width="1.2"/>
+<path d="M125,848 L130,854 L125,860" fill="none" stroke="#1b1b1b" stroke-width="1"/>
+<text x="130" y="644" font-size="11" text-anchor="middle" fill="#444">S0</text>
+<rect x="365" y="650" width="10" height="210" rx="0" fill="#d9d9d9" stroke="#1b1b1b" stroke-width="1.2"/>
+<path d="M365,848 L370,854 L365,860" fill="none" stroke="#1b1b1b" stroke-width="1"/>
+<text x="370" y="644" font-size="11" text-anchor="middle" fill="#444">S1</text>
+<rect x="635" y="650" width="10" height="210" rx="0" fill="#d9d9d9" stroke="#1b1b1b" stroke-width="1.2"/>
+<path d="M635,848 L640,854 L635,860" fill="none" stroke="#1b1b1b" stroke-width="1"/>
+<text x="640" y="644" font-size="11" text-anchor="middle" fill="#444">S2</text>
+<rect x="925" y="650" width="10" height="210" rx="0" fill="#d9d9d9" stroke="#1b1b1b" stroke-width="1.2"/>
+<path d="M925,848 L930,854 L925,860" fill="none" stroke="#1b1b1b" stroke-width="1"/>
+<text x="930" y="644" font-size="11" text-anchor="middle" fill="#444">S3</text>
+<path d="M100,675 L125,675" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M100,755 L125,755" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M100,845 L125,845" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="185" y="680" width="130" height="70" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="250.0" y="715.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">×</text>
+<text x="250.0" y="733.04" font-size="11" text-anchor="middle" fill="#1b1b1b">16 × 16 → 32</text>
+<path d="M135,675 L160,675 L160,700 L185,700" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M141.5,682.0 L153.5,668.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="147.5" y="665.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<path d="M135,755 L160,755 L160,732 L185,732" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M141.5,762.0 L153.5,748.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="147.5" y="775.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<path d="M315,715 L365,715" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M334.0,722.0 L346.0,708.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="340.0" y="705.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">32</text>
+<text x="340.0" y="735.0" font-size="11" text-anchor="middle" fill="#333">p</text>
+<rect x="430" y="680" width="160" height="70" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="510.0" y="713.12" font-size="16" text-anchor="middle" fill="#1b1b1b" font-weight="bold">× QINV</text>
+<text x="510.0" y="731.12" font-size="11" text-anchor="middle" fill="#1b1b1b">t = p[15:0] · (−3327)</text>
+<path d="M375,715 L430,715" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M590,715 L635,715" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M606.5,722.0 L618.5,708.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="612.5" y="705.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<text x="612.5" y="735.0" font-size="11" text-anchor="middle" fill="#333">t</text>
+<path d="M375,715 L400,715 L400,775 L630,775" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="520" y="769" font-size="11" text-anchor="middle" fill="#444">p (delayed)</text>
+<rect x="700" y="680" width="180" height="90" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="790.0" y="715.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">(p − t·q) &gt;&gt; 16</text>
+<text x="790.0" y="733.8" font-size="11" text-anchor="middle" fill="#1b1b1b">Montgomery result</text>
+<text x="790.0" y="747.8" font-size="11" text-anchor="middle" fill="#1b1b1b">q = 3329</text>
+<path d="M645,715 L700,715" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M645,775 L670,775 L670,750 L700,750" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M880,725 L925,725" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M896.5,732.0 L908.5,718.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="902.5" y="715.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<text x="902.5" y="745.0" font-size="11" text-anchor="middle" fill="#333">t</text>
+<path d="M135,845 L925,845" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="530" y="839" font-size="11" text-anchor="middle" fill="#444">r[j] delayed 3 cycles</text>
+<rect x="990" y="680" width="110" height="60" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1045.0" y="717.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">+</text>
+<rect x="990" y="780" width="110" height="60" rx="0" fill="#fff0cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1045.0" y="817.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">−</text>
+<path d="M935,725 L960,725 L960,700 L990,700" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M960,725 L960,800 L990,800" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M935,845 L975,845 L975,725 L990,725" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M975,825 L990,825" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1100,710 L1200,710" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1144.0,717.0 L1156.0,703.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1150.0" y="700.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<text x="1150.0" y="730.0" font-size="11" text-anchor="middle" fill="#333">new r[j]</text>
+<path d="M1100,810 L1200,810" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1144.0,817.0 L1156.0,803.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1150.0" y="800.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16</text>
+<text x="1150.0" y="830.0" font-size="11" text-anchor="middle" fill="#333">new r[j+len]</text>
+<text x="1220" y="715" font-size="12" text-anchor="start" fill="#1b1b1b">to write-back</text>
+<text x="1220" y="815" font-size="12" text-anchor="start" fill="#1b1b1b">to write-back</text>
+<text x="750.0" y="915" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 5.  (a) NTT core with 16 butterflies per cycle; (b) the pipelined Cooley–Tukey butterfly with Montgomery reduction.</text>
+</svg>

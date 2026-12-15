@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900" font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker></defs>
+<rect width="1500" height="900" fill="white"/>
+<text x="60" y="50" font-size="15" text-anchor="start" fill="#1b1b1b" font-weight="bold">(a) Control FSM of the PQC unit</text>
+<rect x="60.0" y="174" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="130" y="205" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">IDLE</text>
+<rect x="320.0" y="94" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="390" y="125" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">GATHER</text>
+<rect x="560.0" y="94" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="630" y="125" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">LAUNCH</text>
+<rect x="790.0" y="94" width="160" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="870" y="125" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">COMPUTE</text>
+<rect x="1030.0" y="94" width="160" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1110" y="125" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">SCATTER</text>
+<rect x="1040.0" y="264" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1110" y="295" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">DONE</text>
+<rect x="560.0" y="264" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="630" y="295" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">STREAM</text>
+<rect x="60.0" y="354" width="140" height="52" rx="26" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="130" y="385" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">EW_RUN</text>
+<path d="M200,186 L320,134" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="245" y="140" font-size="12" text-anchor="middle" fill="#333">buffered op</text>
+<path d="M460,120 L560,120" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="510" y="108" font-size="12" text-anchor="middle" fill="#333">n_in words</text>
+<path d="M700,120 L790,120" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="745" y="108" font-size="12" text-anchor="middle" fill="#333">1 cycle</text>
+<path d="M950,120 L1030,120" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="990" y="108" font-size="12" text-anchor="middle" fill="#333">done[op]</text>
+<path d="M1110,146 L1110,264" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1120" y="210" font-size="12" text-anchor="start" fill="#333">n_out words</text>
+<path d="M200,214 L560,284" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="330" y="270" font-size="12" text-anchor="middle" fill="#333">REDUCE, TOMONT, PADD, PSUB</text>
+<path d="M700,290 L1040,290" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="870" y="280" font-size="12" text-anchor="middle" fill="#333">64 words, 1 per cycle</text>
+<path d="M1110,316 L1110,470 L30,470 L30,200 L60,200" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="620" y="462" font-size="12" text-anchor="middle" fill="#333">vinsn_done → IDLE</text>
+<path d="M100,354 L100,226" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M160,226 L160,354" fill="none" stroke="#1b1b1b" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="172" y="300" font-size="12" text-anchor="start" fill="#333">MONTMUL, BARRETT</text>
+<text x="88" y="300" font-size="12" text-anchor="end" fill="#333">1 word</text>
+<text x="1200" y="180" font-size="12" text-anchor="start" fill="#333">GATHER: word k of PqcA → bufA[64k +: 64]</text>
+<text x="1200" y="200" font-size="12" text-anchor="start" fill="#333">(and of PqcB → bufB when the op has 2 sources)</text>
+<text x="1200" y="230" font-size="12" text-anchor="start" fill="#333">LAUNCH: one-cycle start pulse to the block</text>
+<text x="1200" y="260" font-size="12" text-anchor="start" fill="#333">SCATTER: outbuf[64k +: 64] → VRF vd + k</text>
+<text x="60" y="560" font-size="15" text-anchor="start" fill="#1b1b1b" font-weight="bold">(b) One VPQC instruction issued by the program  (example: VPQC_NTT, n_in = n_out = 64 words per lane)</text>
+<rect x="40" y="610" width="165" height="100" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="122.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">L2 memory</text>
+<text x="122.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">128 words</text>
+<text x="122.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">(lane-replicated)</text>
+<path d="M205,660 L245,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M219.0,667.0 L231.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="225.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="245" y="610" width="165" height="100" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="327.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VLSU</text>
+<text x="327.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">vle64.v v8</text>
+<text x="327.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">64 b / cycle</text>
+<path d="M410,660 L450,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M424.0,667.0 L436.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="430.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="450" y="610" width="165" height="100" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="532.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF v8 … v15</text>
+<text x="532.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">64 words</text>
+<text x="532.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">per lane</text>
+<path d="M615,660 L655,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M629.0,667.0 L641.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="635.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="655" y="610" width="165" height="100" rx="0" fill="#fbe3d3" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="737.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
+<text x="737.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">gather 64 →</text>
+<text x="737.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">NTT → scatter 64</text>
+<path d="M820,660 L860,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M834.0,667.0 L846.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="840.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="860" y="610" width="165" height="100" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="942.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF v24 … v31</text>
+<text x="942.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">64 words</text>
+<text x="942.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">per lane</text>
+<path d="M1025,660 L1065,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1039.0,667.0 L1051.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1045.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="1065" y="610" width="165" height="100" rx="0" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1147.5" y="649.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VLSU</text>
+<text x="1147.5" y="668.48" font-size="12" text-anchor="middle" fill="#1b1b1b">vse64.v v24</text>
+<text x="1147.5" y="683.48" font-size="12" text-anchor="middle" fill="#1b1b1b">64 b / cycle</text>
+<path d="M1230,660 L1270,660" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1244.0,667.0 L1256.0,653.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1250.0" y="650.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
+<rect x="1270" y="610" width="165" height="100" rx="0" fill="#f4f4f4" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1352.5" y="656.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">L2 memory</text>
+<text x="1352.5" y="675.98" font-size="12" text-anchor="middle" fill="#1b1b1b">128 words</text>
+<text x="750" y="760" font-size="13" text-anchor="middle" fill="#1b1b1b">The instruction is  .insn r 0x2B, 0, funct7 = op, v24 (vd), v16 (vs1), v8 (vs2)  after  vsetvli vl = 2·n_in, e64, m8.</text>
+<text x="750" y="784" font-size="13" text-anchor="middle" fill="#1b1b1b">Each lane receives the whole object (word k is stored at memory words 2k and 2k+1), so both lanes produce the same result.</text>
+<text x="750" y="808" font-size="13" text-anchor="middle" fill="#1b1b1b">vse64.v starts only after the last result word is written (pqc_result_last), so it never reads stale data.</text>
+<text x="750.0" y="875" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 7.  (a) PQC unit control FSM; (b) data movement of one VPQC instruction through the system.</text>
+</svg>
