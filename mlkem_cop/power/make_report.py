@@ -67,7 +67,8 @@ def main():
         "Against published designs: fewer cycles than all of them; about 7.5 to 13 times less energy than Cortex-M4 "
         "software; 11 to 25 times more energy than the 28 nm ASIC VPQC, which is the expected FPGA-against-ASIC gap "
         "(static power of a large FPGA alone is 0.13 W on Artix-7, four times VPQC's whole 32 mW).",
-    ]:
+    ] + (["power_opt_design (section 6) meets timing too and cuts the vectorless estimate by 5 % (0.451 to 0.427 W), but under the "
+          "real ML-KEM activity the power is unchanged (0.384 W for Encaps)."] if po else []):
         s.append(Paragraph("• " + t, B))
 
     s.append(Paragraph("2. Implementation of the SoC", H2))

@@ -1,0 +1,82 @@
+{
+ "widths": [
+  44,
+  30,
+  30,
+  32,
+  32
+ ],
+ "rows": [
+  [
+   "Artix-7 200T, 25 MHz",
+   "Default flow",
+   "power_opt_design",
+   "Change",
+   "Remark"
+  ],
+  [
+   "Timing (setup / hold slack)",
+   "+0.008 / +0.070 ns",
+   "+0.005 / +0.102 ns",
+   "met in both",
+   "25 MHz in both"
+  ],
+  [
+   "LUTs / FFs",
+   "81,051 / 37,082",
+   "81,470 / 37,081",
+   "+419 LUTs (+0.5 %)",
+   "enable logic"
+  ],
+  [
+   "BRAM tiles / DSPs",
+   "97 / 67",
+   "97 / 67",
+   "none",
+   "Vivado changed 0 of 112 BRAM write modes"
+  ],
+  [
+   "Power, vectorless (total / dynamic)",
+   "0.451 / 0.323 W",
+   "0.427 / 0.299 W",
+   "-5.3 % total, -7.4 % dynamic",
+   "Vivado's default activity guess"
+  ],
+  [
+   "Power, ML-KEM KeyGen (total)",
+   "0.378 W",
+   "0.377 W",
+   "-0.3 %",
+   ""
+  ],
+  [
+   "Power, ML-KEM Encaps (total)",
+   "0.384 W",
+   "0.384 W",
+   "0",
+   ""
+  ],
+  [
+   "Power, ML-KEM Decaps (total)",
+   "0.369 W",
+   "0.369 W",
+   "0",
+   ""
+  ],
+  [
+   "Power, whole loop (total / dynamic)",
+   "0.376 / 0.248 W",
+   "0.376 / 0.248 W",
+   "0",
+   "co-processor 0.162 W, CVA6 0.079 W in both"
+  ],
+  [
+   "Energy per KeyGen / Encaps / Decaps",
+   "76.5 / 69.8 / 117.8 \u00b5J",
+   "76.3 / 69.8 / 117.8 \u00b5J",
+   "0",
+   "same cycles, same power"
+  ]
+ ],
+ "note": "power_opt_design inserts clock enables where it expects registers to hold their value. With Vivado's default (vectorless) activity it predicts a 5 % saving (0.451 to 0.427 W). With the switching activity of ML-KEM actually running there is no measurable difference in any window. A likely reason, not checked here, is that the registers the default activity treats as idle are active during ML-KEM, and that the Keccak unit, which is 0.14 W of the 0.25 W dynamic power, changes its 1600-bit state on almost every cycle of a permutation. The first attempt of this run crashed Vivado 2022.2 in power_opt_design (Too many TFIs and TFOs); it completes with pwropt.maxFaninFanoutToNetRatio raised (soc/soc_synth.tcl). Lowering the power further needs structural changes (for example one Keccak round per cycle instead of two, at 12 more cycles per permutation, or a lower clock), which were not run for the whole SoC."
+}
