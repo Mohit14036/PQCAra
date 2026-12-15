@@ -48,7 +48,7 @@
 <path d="M884.0,197.0 L896.0,183.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="890.0" y="180.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
 <text x="890.0" y="210.0" font-size="11" text-anchor="middle" fill="#333">perm_start</text>
-<rect x="930" y="140" width="200" height="100" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="930" y="140" width="200" height="100" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="179.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Keccak-f[1600]</text>
 <text x="1030.0" y="198.8" font-size="12" text-anchor="middle" fill="#1b1b1b">24 rounds, 1 / cycle</text>
 <text x="1030.0" y="213.8" font-size="12" text-anchor="middle" fill="#1b1b1b">(b) below</text>
@@ -89,23 +89,23 @@
 <path d="M330,560 L400,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M359.0,567.0 L371.0,553.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="365.0" y="550.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1600</text>
-<rect x="400" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="400" y="515" width="120" height="90" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="460.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">θ</text>
 <text x="460.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">column parity</text>
 <path d="M520,560 L565,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="565" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="565" y="515" width="120" height="90" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="625.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">ρ</text>
 <text x="625.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">lane rotate</text>
 <path d="M685,560 L730,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="730" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="730" y="515" width="120" height="90" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="790.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">π</text>
 <text x="790.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">lane permute</text>
 <path d="M850,560 L895,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="895" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="895" y="515" width="120" height="90" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="955.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">χ</text>
 <text x="955.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">non-linear</text>
 <path d="M1015,560 L1060,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="1060" y="515" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1060" y="515" width="120" height="90" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1120.0" y="559.54" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">ι</text>
 <text x="1120.0" y="578.54" font-size="12" text-anchor="middle" fill="#1b1b1b">add RC</text>
 <path d="M1180,560 L1240,560 L1240,680 L60,680 L60,590 L90,590" fill="none" stroke="#1b1b1b" stroke-width="1.8"/>
@@ -175,5 +175,6 @@
 <text x="470.0" y="874" font-size="12" text-anchor="middle" fill="#1b1b1b">0x1F</text>
 <text x="530.0" y="874" font-size="12" text-anchor="middle" fill="#1b1b1b">9</text>
 <path d="M40,886 L560,886" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
-<text x="750.0" y="935" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 5.  (a) Keccak sponge used for SHA3-256/512 and SHAKE128/256; (b) the Keccak-f[1600] permutation core.</text>
+<text x="750.0" y="935" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 6.  (a) Keccak sponge used for SHA3-256/512 and SHAKE128/256; (b) the Keccak-f[1600] permutation core.</text>
+
 </svg>

@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1910" height="935" viewBox="0 0 1910 935" font-family="Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker><marker id="aht" viewBox="0 0 10 10" refX="6" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9a9a"/></marker></defs>
+<rect width="1910" height="935" fill="white"/>
+<rect x="14" y="20" width="1882" height="235" rx="8" fill="#fbfbfb" stroke="#9a9a9a" stroke-width="1.0"/>
+<text x="30" y="44" font-size="18" text-anchor="start" fill="#1b1b1b" font-weight="bold">KeyGen</text>
+<text x="112" y="44" font-size="14" text-anchor="start" fill="#333">58 VPQC instructions · 28,353 cycles</text>
+<rect x="30" y="60" width="160" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="110.0" y="136.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Input</text>
+<text x="110.0" y="156.98" font-size="13" text-anchor="middle" fill="#1b1b1b">d  (32 B)</text>
+<text x="110.0" y="172.98" font-size="13" text-anchor="middle" fill="#1b1b1b">z  (32 B)</text>
+<path d="M190,148.5 L232,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="232" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="234" cy="62" r="11" fill="#1b1b1b"/>
+<text x="234" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">1</text>
+<text x="321.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Expand seed</text>
+<rect x="240" y="91" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="107" font-size="12" text-anchor="start" fill="#1b1b1b">SHA3-512  G</text>
+<text x="396" y="107" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="321.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ ρ, σ</text>
+<path d="M410,148.5 L440,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="440" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="442" cy="62" r="11" fill="#1b1b1b"/>
+<text x="442" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">2</text>
+<text x="529.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Generate matrix A</text>
+<rect x="448" y="91" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="107" font-size="12" text-anchor="start" fill="#1b1b1b">SHAKE128 XOF</text>
+<text x="604" y="107" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 9</text>
+<rect x="448" y="118" width="162" height="22" rx="3" fill="#d9ead3" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="134" font-size="12" text-anchor="start" fill="#1b1b1b">Rejection</text>
+<text x="604" y="134" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 9</text>
+<text x="529.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ A  (3 × 3 polys)</text>
+<path d="M618,148.5 L648,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="648" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="650" cy="62" r="11" fill="#1b1b1b"/>
+<text x="650" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">3</text>
+<text x="737.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Sample noise s, e</text>
+<rect x="656" y="91" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="107" font-size="12" text-anchor="start" fill="#1b1b1b">SHAKE256 PRF</text>
+<text x="812" y="107" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 6</text>
+<rect x="656" y="118" width="162" height="22" rx="3" fill="#d9ead3" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="134" font-size="12" text-anchor="start" fill="#1b1b1b">CBD  η = 2</text>
+<text x="812" y="134" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 6</text>
+<text x="737.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ s, e  (6 polys)</text>
+<path d="M826,148.5 L856,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="856" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="858" cy="62" r="11" fill="#1b1b1b"/>
+<text x="858" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">4</text>
+<text x="945.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Transform s, e</text>
+<text x="945.0" y="97" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">to NTT domain</text>
+<rect x="864" y="108" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="870" y="124" font-size="12" text-anchor="start" fill="#1b1b1b">NTT</text>
+<text x="1020" y="124" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 6</text>
+<rect x="864" y="135" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="870" y="151" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="1020" y="151" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 6</text>
+<text x="945.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ ŝ, ê</text>
+<path d="M1034,148.5 L1064,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1064" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1066" cy="62" r="11" fill="#1b1b1b"/>
+<text x="1066" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">5</text>
+<text x="1153.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">t = A ∘ s + e</text>
+<rect x="1072" y="91" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="107" font-size="12" text-anchor="start" fill="#1b1b1b">BaseMul-Acc</text>
+<text x="1228" y="107" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<rect x="1072" y="118" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="134" font-size="12" text-anchor="start" fill="#1b1b1b">ToMont</text>
+<text x="1228" y="134" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<rect x="1072" y="145" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="161" font-size="12" text-anchor="start" fill="#1b1b1b">Add</text>
+<text x="1228" y="161" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<rect x="1072" y="172" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="188" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="1228" y="188" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<text x="1153.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ t̂  (3 polys)</text>
+<path d="M1242,148.5 L1272,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1272" y="60" width="178" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1274" cy="62" r="11" fill="#1b1b1b"/>
+<text x="1274" y="67" font-size="14" text-anchor="middle" fill="white" font-weight="bold">6</text>
+<text x="1361.0" y="80" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Encode keys</text>
+<rect x="1280" y="91" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="107" font-size="12" text-anchor="start" fill="#1b1b1b">ToBytes</text>
+<text x="1436" y="107" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 2</text>
+<rect x="1280" y="118" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="134" font-size="12" text-anchor="start" fill="#1b1b1b">SHA3-256  H(pk)</text>
+<text x="1436" y="134" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="1361.0" y="227" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ pk, sk</text>
+<path d="M1450,148.5 L1694,148.5" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1694" y="60" width="150" height="177" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1769.0" y="136.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Output</text>
+<text x="1769.0" y="156.98" font-size="13" text-anchor="middle" fill="#1b1b1b">pk  1,184 B</text>
+<text x="1769.0" y="172.98" font-size="13" text-anchor="middle" fill="#1b1b1b">sk  2,400 B</text>
+<rect x="14" y="267" width="1882" height="252" rx="8" fill="#fbfbfb" stroke="#9a9a9a" stroke-width="1.0"/>
+<text x="30" y="291" font-size="18" text-anchor="start" fill="#1b1b1b" font-weight="bold">Encaps</text>
+<text x="112" y="291" font-size="14" text-anchor="start" fill="#333">61 VPQC instructions · 28,308 cycles</text>
+<rect x="30" y="307" width="160" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="110.0" y="392.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Input</text>
+<text x="110.0" y="412.48" font-size="13" text-anchor="middle" fill="#1b1b1b">pk  (1,184 B)</text>
+<text x="110.0" y="428.48" font-size="13" text-anchor="middle" fill="#1b1b1b">m  (32 B)</text>
+<path d="M190,404.0 L232,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="232" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="234" cy="309" r="11" fill="#1b1b1b"/>
+<text x="234" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">1</text>
+<text x="321.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Derive K, r</text>
+<rect x="240" y="338" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="354" font-size="12" text-anchor="start" fill="#1b1b1b">SHA3-256  H(pk)</text>
+<text x="396" y="354" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="240" y="365" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="381" font-size="12" text-anchor="start" fill="#1b1b1b">SHA3-512  G</text>
+<text x="396" y="381" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="321.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ K, r</text>
+<path d="M410,404.0 L440,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="440" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="442" cy="309" r="11" fill="#1b1b1b"/>
+<text x="442" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">2</text>
+<text x="529.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Decode pk, m</text>
+<rect x="448" y="338" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="354" font-size="12" text-anchor="start" fill="#1b1b1b">FromBytes</text>
+<text x="604" y="354" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="448" y="365" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="381" font-size="12" text-anchor="start" fill="#1b1b1b">FromMsg</text>
+<text x="604" y="381" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="529.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ t̂, m (poly)</text>
+<path d="M618,404.0 L648,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="648" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="650" cy="309" r="11" fill="#1b1b1b"/>
+<text x="650" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">3</text>
+<text x="737.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Generate matrix A</text>
+<rect x="656" y="338" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="354" font-size="12" text-anchor="start" fill="#1b1b1b">SHAKE128 XOF</text>
+<text x="812" y="354" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 9</text>
+<rect x="656" y="365" width="162" height="22" rx="3" fill="#d9ead3" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="381" font-size="12" text-anchor="start" fill="#1b1b1b">Rejection</text>
+<text x="812" y="381" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 9</text>
+<text x="737.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ A</text>
+<path d="M826,404.0 L856,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="856" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="858" cy="309" r="11" fill="#1b1b1b"/>
+<text x="858" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">4</text>
+<text x="945.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Sample r, e1, e2</text>
+<rect x="864" y="338" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="870" y="354" font-size="12" text-anchor="start" fill="#1b1b1b">SHAKE256 PRF</text>
+<text x="1020" y="354" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 7</text>
+<rect x="864" y="365" width="162" height="22" rx="3" fill="#d9ead3" stroke="#555" stroke-width="1.0"/>
+<text x="870" y="381" font-size="12" text-anchor="start" fill="#1b1b1b">CBD  η = 2</text>
+<text x="1020" y="381" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 7</text>
+<text x="945.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ r, e1, e2</text>
+<path d="M1034,404.0 L1064,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1064" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1066" cy="309" r="11" fill="#1b1b1b"/>
+<text x="1066" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">5</text>
+<text x="1153.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Transform r</text>
+<text x="1153.0" y="344" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">to NTT domain</text>
+<rect x="1072" y="355" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="371" font-size="12" text-anchor="start" fill="#1b1b1b">NTT</text>
+<text x="1228" y="371" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<rect x="1072" y="382" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="398" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="1228" y="398" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<text x="1153.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ r̂</text>
+<path d="M1242,404.0 L1272,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1272" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1274" cy="309" r="11" fill="#1b1b1b"/>
+<text x="1274" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">6</text>
+<text x="1361.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">u = Aᵀr + e1</text>
+<text x="1361.0" y="344" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">v = tᵀr + e2 + m</text>
+<rect x="1280" y="355" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="371" font-size="12" text-anchor="start" fill="#1b1b1b">BaseMul-Acc</text>
+<text x="1436" y="371" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 4</text>
+<rect x="1280" y="382" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="398" font-size="12" text-anchor="start" fill="#1b1b1b">Inverse NTT</text>
+<text x="1436" y="398" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 4</text>
+<rect x="1280" y="409" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="425" font-size="12" text-anchor="start" fill="#1b1b1b">Add</text>
+<text x="1436" y="425" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 5</text>
+<rect x="1280" y="436" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="452" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="1436" y="452" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 4</text>
+<text x="1361.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ u, v</text>
+<path d="M1450,404.0 L1480,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1480" y="307" width="178" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1482" cy="309" r="11" fill="#1b1b1b"/>
+<text x="1482" y="314" font-size="14" text-anchor="middle" fill="white" font-weight="bold">7</text>
+<text x="1569.0" y="327" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Compress</text>
+<rect x="1488" y="338" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="1494" y="354" font-size="12" text-anchor="start" fill="#1b1b1b">Compress du</text>
+<text x="1644" y="354" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="1488" y="365" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="1494" y="381" font-size="12" text-anchor="start" fill="#1b1b1b">Compress dv</text>
+<text x="1644" y="381" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="1569.0" y="491" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ ct = (c1, c2)</text>
+<path d="M1658,404.0 L1694,404.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1694" y="307" width="150" height="194" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1769.0" y="392.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Output</text>
+<text x="1769.0" y="412.48" font-size="13" text-anchor="middle" fill="#1b1b1b">ct  1,088 B</text>
+<text x="1769.0" y="428.48" font-size="13" text-anchor="middle" fill="#1b1b1b">ss = K  32 B</text>
+<rect x="14" y="531" width="1882" height="262" rx="8" fill="#fbfbfb" stroke="#9a9a9a" stroke-width="1.0"/>
+<text x="30" y="555" font-size="18" text-anchor="start" fill="#1b1b1b" font-weight="bold">Decaps</text>
+<text x="112" y="555" font-size="14" text-anchor="start" fill="#333">77 VPQC instructions · 38,252 cycles</text>
+<rect x="30" y="571" width="160" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="110.0" y="661.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Input</text>
+<text x="110.0" y="681.48" font-size="13" text-anchor="middle" fill="#1b1b1b">sk  (2,400 B)</text>
+<text x="110.0" y="697.48" font-size="13" text-anchor="middle" fill="#1b1b1b">ct  (1,088 B)</text>
+<path d="M190,673.0 L232,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="232" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="234" cy="573" r="11" fill="#1b1b1b"/>
+<text x="234" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">1</text>
+<text x="321.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Decode sk, ct</text>
+<rect x="240" y="602" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="618" font-size="12" text-anchor="start" fill="#1b1b1b">FromBytes</text>
+<text x="396" y="618" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="240" y="629" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="645" font-size="12" text-anchor="start" fill="#1b1b1b">Decompress du</text>
+<text x="396" y="645" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="240" y="656" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="246" y="672" font-size="12" text-anchor="start" fill="#1b1b1b">Decompress dv</text>
+<text x="396" y="672" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="321.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ ŝ, u, v</text>
+<path d="M410,673.0 L440,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="440" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="442" cy="573" r="11" fill="#1b1b1b"/>
+<text x="442" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">2</text>
+<text x="529.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Transform u</text>
+<text x="529.0" y="608" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">to NTT domain</text>
+<rect x="448" y="619" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="635" font-size="12" text-anchor="start" fill="#1b1b1b">NTT</text>
+<text x="604" y="635" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<rect x="448" y="646" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="454" y="662" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="604" y="662" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 3</text>
+<text x="529.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ û</text>
+<path d="M618,673.0 L648,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="648" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="650" cy="573" r="11" fill="#1b1b1b"/>
+<text x="650" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">3</text>
+<text x="737.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">m′ = v − sᵀu</text>
+<rect x="656" y="602" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="618" font-size="12" text-anchor="start" fill="#1b1b1b">BaseMul-Acc</text>
+<text x="812" y="618" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="656" y="629" width="162" height="22" rx="3" fill="#fff2cc" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="645" font-size="12" text-anchor="start" fill="#1b1b1b">Inverse NTT</text>
+<text x="812" y="645" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="656" y="656" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="672" font-size="12" text-anchor="start" fill="#1b1b1b">Sub</text>
+<text x="812" y="672" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="656" y="683" width="162" height="22" rx="3" fill="#fbe5d6" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="699" font-size="12" text-anchor="start" fill="#1b1b1b">Reduce</text>
+<text x="812" y="699" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="656" y="710" width="162" height="22" rx="3" fill="#e6d7f0" stroke="#555" stroke-width="1.0"/>
+<text x="662" y="726" font-size="12" text-anchor="start" fill="#1b1b1b">ToMsg</text>
+<text x="812" y="726" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="737.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ m′  (32 B)</text>
+<path d="M826,673.0 L856,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="856" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="858" cy="573" r="11" fill="#1b1b1b"/>
+<text x="858" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">4</text>
+<text x="945.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Derive K′, r′</text>
+<rect x="864" y="602" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="870" y="618" font-size="12" text-anchor="start" fill="#1b1b1b">SHA3-512  G</text>
+<text x="1020" y="618" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="945.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ K′, r′</text>
+<path d="M1034,673.0 L1064,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1064" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1066" cy="573" r="11" fill="#1b1b1b"/>
+<text x="1066" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">5</text>
+<text x="1153.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Re-encrypt m′</text>
+<rect x="1072" y="602" width="162" height="22" rx="3" fill="#f2f2f2" stroke="#555" stroke-width="1.0"/>
+<text x="1078" y="618" font-size="12" text-anchor="start" fill="#1b1b1b">Encaps steps 2 – 7</text>
+<text x="1228" y="618" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 59</text>
+<text x="1153.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ c′  (1,088 B)</text>
+<path d="M1242,673.0 L1272,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1272" y="571" width="178" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.3"/>
+<circle cx="1274" cy="573" r="11" fill="#1b1b1b"/>
+<text x="1274" y="578" font-size="14" text-anchor="middle" fill="white" font-weight="bold">6</text>
+<text x="1361.0" y="591" font-size="13.5" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Verify, select ss</text>
+<rect x="1280" y="602" width="162" height="22" rx="3" fill="#dde4e8" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="618" font-size="12" text-anchor="start" fill="#1b1b1b">CT compare</text>
+<text x="1436" y="618" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="1280" y="629" width="162" height="22" rx="3" fill="#cfe2f3" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="645" font-size="12" text-anchor="start" fill="#1b1b1b">SHAKE256  J(z ‖ c)</text>
+<text x="1436" y="645" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<rect x="1280" y="656" width="162" height="22" rx="3" fill="#dde4e8" stroke="#555" stroke-width="1.0"/>
+<text x="1286" y="672" font-size="12" text-anchor="start" fill="#1b1b1b">CMOV</text>
+<text x="1436" y="672" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">× 1</text>
+<text x="1361.0" y="765" font-size="12.5" text-anchor="middle" fill="#333" font-style="italic">→ ss = (c = c′) ? K′ : J</text>
+<path d="M1450,673.0 L1694,673.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1694" y="571" width="150" height="204" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
+<text x="1769.0" y="669.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Output</text>
+<text x="1769.0" y="689.48" font-size="13" text-anchor="middle" fill="#1b1b1b">ss  32 B</text>
+<text x="30" y="811" font-size="13" text-anchor="start" fill="#1b1b1b" font-weight="bold">Chip colour = PQC-unit block that executes the instruction</text>
+<rect x="30" y="825" width="30" height="16" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="68" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Hashing (Keccak)</text>
+<rect x="292" y="825" width="30" height="16" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="330" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Sampling</text>
+<rect x="554" y="825" width="30" height="16" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="592" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Polynomial arithmetic</text>
+<rect x="816" y="825" width="30" height="16" rx="0" fill="#e6d7f0" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="854" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Encode / compress</text>
+<rect x="1078" y="825" width="30" height="16" rx="0" fill="#dde4e8" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="1116" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">FO helpers</text>
+<rect x="1340" y="825" width="30" height="16" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="1378" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Element-wise</text>
+<rect x="1602" y="825" width="30" height="16" rx="0" fill="#f2f2f2" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="1640" y="838" font-size="12.5" text-anchor="start" fill="#1b1b1b">Sequence of instructions</text>
+<text x="30" y="871" font-size="13" text-anchor="start" fill="#1b1b1b">Each chip is one VPQC instruction type, × N = number of times it is issued.  Between instructions the polynomials stay in L2 memory; every instruction is vle64 → VPQC → vse64 (Fig. 2, steps 3, 5, 6).</text>
+<text x="955.0" y="919" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 5.  ML-KEM-768 KeyGen, Encaps and Decaps mapped onto the instructions of the PQC unit (FIPS 203, K = 3).</text>
+
+</svg>

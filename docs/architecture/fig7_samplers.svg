@@ -23,22 +23,22 @@
 <path d="M260,205 L310,205" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M279.0,212.0 L291.0,198.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="285.0" y="195.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">96</text>
-<rect x="310" y="165" width="110" height="80" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="310" y="165" width="110" height="80" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="365.0" y="201.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Split</text>
 <text x="365.0" y="220.98" font-size="12" text-anchor="middle" fill="#1b1b1b">8 × 12 b</text>
 <path d="M420,205 L480,205" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M444.0,212.0 L456.0,198.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="450.0" y="195.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">8 × 12</text>
-<rect x="494" y="156" width="120" height="70" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="487" y="163" width="120" height="70" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="480" y="170" width="120" height="70" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="494" y="156" width="120" height="70" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="487" y="163" width="120" height="70" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="480" y="170" width="120" height="70" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="540.0" y="209.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">COMP</text>
 <text x="618" y="168" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 8</text>
 <text x="540" y="270" font-size="11" text-anchor="middle" fill="#1b1b1b">candidate &lt; q (3329)</text>
 <path d="M600,205 L680,205" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M634.0,212.0 L646.0,198.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="640.0" y="195.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">8 × 12</text>
-<rect x="680" y="150" width="150" height="110" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="680" y="150" width="150" height="110" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="755.0" y="194.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Compaction</text>
 <text x="755.0" y="213.8" font-size="12" text-anchor="middle" fill="#1b1b1b">prefix sum,</text>
 <text x="755.0" y="228.8" font-size="12" text-anchor="middle" fill="#1b1b1b">order-preserving</text>
@@ -51,7 +51,7 @@
 <path d="M859.0,242.0 L871.0,228.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="865.0" y="225.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4</text>
 <text x="865.0" y="254.0" font-size="10" text-anchor="middle" fill="#333">count</text>
-<rect x="900" y="160" width="130" height="100" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="160" width="130" height="100" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="965.0" y="199.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Take</text>
 <text x="965.0" y="218.8" font-size="12" text-anchor="middle" fill="#1b1b1b">min(count,</text>
 <text x="965.0" y="233.8" font-size="12" text-anchor="middle" fill="#1b1b1b">256 − ctr)</text>
@@ -69,7 +69,7 @@
 <path d="M1100,252.0 L1240,252.0" fill="none" stroke="#888" stroke-width="0.6"/>
 <path d="M1100,278.0 L1240,278.0" fill="none" stroke="#888" stroke-width="0.6"/>
 <path d="M1100,304.0 L1240,304.0" fill="none" stroke="#888" stroke-width="0.6"/>
-<rect x="940" y="300" width="110" height="50" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="940" y="300" width="110" height="50" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="995.0" y="321.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">ctr</text>
 <text x="995.0" y="340.98" font-size="12" text-anchor="middle" fill="#1b1b1b">9 b</text>
 <path d="M990,300 L990,260" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
@@ -92,7 +92,7 @@
 <path d="M170,560 L230,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M194.0,567.0 L206.0,553.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="200.0" y="550.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">1,024</text>
-<rect x="230" y="520" width="110" height="80" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="230" y="520" width="110" height="80" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="285.0" y="556.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Split</text>
 <text x="285.0" y="575.98" font-size="12" text-anchor="middle" fill="#1b1b1b">256 × 4 b</text>
 <path d="M340,545 L420,545" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -101,9 +101,9 @@
 <path d="M340,580 L420,580" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M374.0,587.0 L386.0,573.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="380.0" y="600.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">2</text>
-<rect x="420" y="520" width="70" height="40" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="420" y="520" width="70" height="40" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="455.0" y="544.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">HW</text>
-<rect x="420" y="565" width="70" height="40" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="420" y="565" width="70" height="40" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="455.0" y="589.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">HW</text>
 <path d="M490,540 L560,540 L560,552 L580,552" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M519.0,547.0 L531.0,533.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -129,13 +129,14 @@
 <path d="M830,560 L920,560" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M869.0,567.0 L881.0,553.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="875.0" y="550.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4,096</text>
-<rect x="980" y="500" width="120" height="40" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="980" y="500" width="120" height="40" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1040.0" y="524.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">HW</text>
 <text x="1110" y="526" font-size="13" text-anchor="start" fill="#1b1b1b">Hamming weight of 2 bits (0, 1 or 2)</text>
-<rect x="980" y="560" width="120" height="40" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="980" y="560" width="120" height="40" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1040.0" y="584.48" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">COMP</text>
 <text x="1110" y="586" font-size="13" text-anchor="start" fill="#1b1b1b">comparator with q = 3329</text>
 <rect x="960" y="485" width="450" height="130" rx="0" fill="none" stroke="#1b1b1b" stroke-width="1.0"/>
 <text x="975" y="480" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">Legend</text>
-<text x="750.0" y="680" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 6.  (a) Rejection sampler with 8 parallel comparators; (b) centred binomial sampler for η = 2.</text>
+<text x="750.0" y="680" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 7.  (a) Rejection sampler with 8 parallel comparators; (b) centred binomial sampler for η = 2.</text>
+
 </svg>

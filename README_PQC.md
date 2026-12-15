@@ -254,8 +254,10 @@ CFG=pqc_min apps/mlkem/tools/run_kat.sh 0 99 6
 
 ## 11. Architecture figures and Vivado results
 
-- `docs/architecture/MLKEM_Ara_Architecture.pdf`: nine block-diagram figures (system overview, system,
-  lane, PQC unit datapath, Keccak, samplers, NTT, base multiply-accumulate, control FSM) and three
+- `docs/architecture/MLKEM_Ara_Architecture.pdf`: ten block-diagram figures (system overview with the
+  gather / compute / scatter phases, system with the numbered steps of one instruction, lane, PQC unit
+  datapath, ML-KEM-768 KeyGen / Encaps / Decaps mapped onto VPQC instructions, Keccak, samplers, NTT,
+  base multiply-accumulate, control FSM) and three
   tables (VPQC instruction set, ML-KEM-768 results, comparison with published designs). Each figure
   is also available as SVG and PNG; `make_figures.py`, `render.sh` and `make_pdf.sh` regenerate them.
 - `docs/vivado/`: Vivado GUI screenshots of the whole-Ara synthesis on the Alveo U250

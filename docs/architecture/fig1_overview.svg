@@ -1,6 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="800" viewBox="0 0 1720 800" font-family="Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="840" viewBox="0 0 1720 840" font-family="Calibri, Carlito, 'Liberation Sans', Arial, Helvetica, sans-serif">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1b1b1b"/></marker><marker id="ahc" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#6a6a6a"/></marker><marker id="aht" viewBox="0 0 10 10" refX="6" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9a9a"/></marker></defs>
-<rect width="1720" height="800" fill="white"/>
+<rect width="1720" height="840" fill="white"/>
+<path d="M657.5,36 L657.5,76" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<rect x="470" y="4" width="375" height="32" rx="6" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="1.0"/>
+<circle cx="490" cy="20.0" r="12" fill="#1b1b1b"/>
+<text x="490" y="25.0" font-size="14" text-anchor="middle" fill="white" font-weight="bold">1</text>
+<text x="510" y="25.0" font-size="14" text-anchor="start" fill="#1b1b1b">Gather operand words into bufA / bufB</text>
+<path d="M1092.5,36 L1092.5,76" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<rect x="865" y="4" width="455" height="32" rx="6" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="1.0"/>
+<circle cx="885" cy="20.0" r="12" fill="#1b1b1b"/>
+<text x="885" y="25.0" font-size="14" text-anchor="middle" fill="white" font-weight="bold">2</text>
+<text x="905" y="25.0" font-size="14" text-anchor="start" fill="#1b1b1b">Compute in the block selected by op</text>
+<path d="M1520.0,36 L1520.0,76" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
+<rect x="1340" y="4" width="360" height="32" rx="6" fill="#f4f4f4" stroke="#9a9a9a" stroke-width="1.0"/>
+<circle cx="1360" cy="20.0" r="12" fill="#1b1b1b"/>
+<text x="1360" y="25.0" font-size="14" text-anchor="middle" fill="white" font-weight="bold">3</text>
+<text x="1380" y="25.0" font-size="14" text-anchor="start" fill="#1b1b1b">Scatter outbuf to the VRF, 64 b / cycle</text>
+<g transform="translate(0,40)">
 <rect x="20" y="140" width="400" height="500" rx="26" fill="white" stroke="#1b1b1b" stroke-width="1.4"/>
 <rect x="40" y="175" width="120" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="100.0" y="217.94" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CVA6</text>
@@ -18,13 +34,13 @@
 <text x="305" y="343" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Lane 0</text>
 <rect x="255" y="353" width="100" height="36" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="305.0" y="374.84" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF</text>
-<rect x="255" y="399" width="100" height="44" rx="0" fill="#bdbdbd" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="255" y="399" width="100" height="44" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="305.0" y="425.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
 <rect x="245" y="470" width="120" height="130" rx="0" fill="white" stroke="#1b1b1b" stroke-width="1.2"/>
 <text x="305" y="488" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Lane 1</text>
 <rect x="255" y="498" width="100" height="36" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="305.0" y="519.84" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">VRF</text>
-<rect x="255" y="544" width="100" height="44" rx="0" fill="#bdbdbd" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="255" y="544" width="100" height="44" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="305.0" y="570.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
 <path d="M170,200 L220,200" stroke="#bbbbbb" stroke-width="9" fill="none" marker-end="url(#aht)" marker-start="url(#aht)"/>
 <text x="195" y="186" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">insn</text>
@@ -77,9 +93,9 @@
 <circle cx="850" cy="231" r="4.5" fill="#1b1b1b"/>
 <path d="M842,300 L858,282" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="846" y="276" font-size="12" text-anchor="end" fill="#1b1b1b" font-weight="bold">2 × 12,288</text>
-<rect x="914" y="71" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="907" y="78" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="900" y="85" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="914" y="71" width="260" height="60" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="78" width="260" height="60" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="85" width="260" height="60" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="119.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Keccak sponge</text>
 <text x="1178" y="83" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 6</text>
 <path d="M850,115.0 L900,115.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -94,9 +110,9 @@
 <path d="M1290,210.0 L1360,210.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M1315.5,217.0 L1327.5,203.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1321.5" y="200.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">4,096</text>
-<rect x="914" y="286" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="907" y="293" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="900" y="300" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="914" y="286" width="260" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="293" width="260" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="300" width="260" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="334.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">BaseMul-Acc</text>
 <text x="1178" y="298" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 3</text>
 <path d="M850,330.0 L900,330.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -111,9 +127,9 @@
 <path d="M1200,420.0 L1360,420.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M1266.0,427.0 L1278.0,413.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1272.0" y="410.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 4,105</text>
-<rect x="914" y="466" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="907" y="473" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="900" y="480" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="914" y="466" width="260" height="60" rx="0" fill="#e6d7f0" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="907" y="473" width="260" height="60" rx="0" fill="#e6d7f0" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="480" width="260" height="60" rx="0" fill="#e6d7f0" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="514.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Encode / Compress</text>
 <text x="1178" y="478" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">× 8</text>
 <path d="M850,510.0 L900,510.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -122,7 +138,7 @@
 <path d="M1200,510.0 L1360,510.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M1266.0,517.0 L1278.0,503.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1272.0" y="500.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 12,288</text>
-<rect x="900" y="570" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="570" width="260" height="60" rx="0" fill="#dde4e8" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="604.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CT compare, CMOV</text>
 <path d="M850,600.0 L900,600.0" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M869.0,607.0 L881.0,593.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
@@ -132,23 +148,23 @@
 <text x="1272.0" y="590.0" font-size="11" text-anchor="middle" fill="#1b1b1b" font-weight="bold">≤ 256</text>
 <rect x="890" y="162" width="400" height="98" rx="0" fill="none" stroke="#1b1b1b" stroke-width="1.3" stroke-dasharray="6,4"/>
 <text x="1090" y="254" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">NTT Core</text>
-<rect x="900" y="172" width="100" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="172" width="100" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="950.0" y="198.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Operand</text>
 <text x="950.0" y="218.16" font-size="13" text-anchor="middle" fill="#1b1b1b">select</text>
-<rect x="1029" y="166" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="1022" y="173" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="1015" y="180" width="120" height="52" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1029" y="166" width="120" height="52" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1022" y="173" width="120" height="52" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1015" y="180" width="120" height="52" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1075.0" y="210.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Butterfly × 16</text>
-<rect x="1170" y="172" width="100" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1170" y="172" width="100" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1220.0" y="198.16" font-size="13" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Write-</text>
 <text x="1220.0" y="218.16" font-size="13" text-anchor="middle" fill="#1b1b1b">back</text>
-<rect x="900" y="390" width="125" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="390" width="125" height="60" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="962.5" y="415.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Rejection</text>
 <text x="962.5" y="436.98" font-size="14" text-anchor="middle" fill="#1b1b1b">sampler</text>
-<rect x="1035" y="390" width="125" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1035" y="390" width="125" height="60" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1097.5" y="415.98" font-size="14" text-anchor="middle" fill="#1b1b1b" font-weight="bold">CBD</text>
 <text x="1097.5" y="436.98" font-size="14" text-anchor="middle" fill="#1b1b1b">sampler</text>
-<rect x="900" y="660" width="260" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="900" y="660" width="260" height="60" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1030.0" y="694.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Element-wise × 4</text>
 <path d="M500,150 L500,690 L900,690" fill="none" stroke="#1b1b1b" stroke-width="1.6"/>
 <circle cx="500" cy="150" r="3.5" fill="#1b1b1b"/>
@@ -186,5 +202,19 @@
 <text x="472" y="670" font-size="12" text-anchor="start" fill="#1b1b1b" font-weight="bold">Done</text>
 <path d="M820,615 L845,615" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
 <text x="735" y="690" font-size="11" text-anchor="middle" fill="#6a6a6a">start / done / elem_cnt</text>
-<text x="860.0" y="790" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit added to every Ara lane (right).</text>
+<text x="30" y="668" font-size="13" text-anchor="start" fill="#1b1b1b" font-weight="bold">Function groups</text>
+<rect x="30" y="682" width="30" height="16" rx="0" fill="#cfe2f3" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="68" y="695" font-size="12.5" text-anchor="start" fill="#1b1b1b">Hashing (Keccak)</text>
+<rect x="225" y="682" width="30" height="16" rx="0" fill="#d9ead3" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="263" y="695" font-size="12.5" text-anchor="start" fill="#1b1b1b">Sampling</text>
+<rect x="30" y="704" width="30" height="16" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="68" y="717" font-size="12.5" text-anchor="start" fill="#1b1b1b">Polynomial arithmetic</text>
+<rect x="225" y="704" width="30" height="16" rx="0" fill="#e6d7f0" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="263" y="717" font-size="12.5" text-anchor="start" fill="#1b1b1b">Encode / compress</text>
+<rect x="30" y="726" width="30" height="16" rx="0" fill="#dde4e8" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="68" y="739" font-size="12.5" text-anchor="start" fill="#1b1b1b">FO helpers</text>
+<rect x="225" y="726" width="30" height="16" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.0"/>
+<text x="263" y="739" font-size="12.5" text-anchor="start" fill="#1b1b1b">Element-wise / PQC unit</text>
+<text x="860.0" y="790" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit in every lane (right), with its three phases 1–3.</text>
+</g>
 </svg>

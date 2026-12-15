@@ -105,7 +105,7 @@
 <path d="M670,300 L730,300" fill="none" stroke="#1b1b1b" stroke-width="1.8"/>
 <path d="M691.0,307.0 L703.0,293.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="697.0" y="290.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">64</text>
-<rect x="1010" y="220" width="240" height="150" rx="0" fill="#d6d6d6" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1010" y="220" width="240" height="150" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1130.0" y="285.44" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">PQC unit</text>
 <text x="1130.0" y="304.44" font-size="12" text-anchor="middle" fill="#1b1b1b">vfu_pqc</text>
 <text x="1130.0" y="319.44" font-size="12" text-anchor="middle" fill="#1b1b1b">(Fig. 4)</text>
@@ -148,9 +148,10 @@
 <text x="1378" y="305" font-size="13" text-anchor="start" fill="#1b1b1b">data bus, bits</text>
 <path d="M1320,324 L1366,324" fill="none" stroke="#6a6a6a" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ahc)"/>
 <text x="1378" y="329" font-size="13" text-anchor="start" fill="#1b1b1b">control</text>
-<rect x="1324" y="339" width="38" height="18" rx="0" fill="#d6d6d6" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="1324" y="339" width="38" height="18" rx="0" fill="#fbe5d6" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1378" y="353" font-size="13" text-anchor="start" fill="#1b1b1b">PQC hardware</text>
 <rect x="1324" y="363" width="38" height="18" rx="0" fill="#ffffff" stroke="#9a9a9a" stroke-width="1.2" stroke-dasharray="4,3"/>
 <text x="1378" y="377" font-size="13" text-anchor="start" fill="#1b1b1b">removed</text>
 <text x="760.0" y="678" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 3.  One Ara lane in the PQC-only build: register file, operand queues and the PQC functional unit.</text>
+
 </svg>

@@ -34,10 +34,10 @@
 <path d="M450,250 L520,250" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M479.0,257.0 L491.0,243.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="485.0" y="240.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">16×32</text>
-<rect x="540" y="140" width="300" height="240" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="530" y="130" width="300" height="240" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="520" y="120" width="300" height="240" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
-<rect x="520" y="120" width="300" height="240" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="540" y="140" width="300" height="240" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="530" y="130" width="300" height="240" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="520" y="120" width="300" height="240" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="520" y="120" width="300" height="240" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="670.0" y="230.44" font-size="17" text-anchor="middle" fill="#1b1b1b" font-weight="bold">Butterfly × 16</text>
 <text x="670.0" y="249.44" font-size="12" text-anchor="middle" fill="#1b1b1b">Cooley–Tukey, 4-stage pipeline</text>
 <text x="670.0" y="264.44" font-size="12" text-anchor="middle" fill="#1b1b1b">(b) below</text>
@@ -101,7 +101,7 @@
 <path d="M100,675 L125,675" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M100,755 L125,755" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M100,845 L125,845" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
-<rect x="185" y="680" width="130" height="70" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="185" y="680" width="130" height="70" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="250.0" y="715.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">×</text>
 <text x="250.0" y="733.04" font-size="11" text-anchor="middle" fill="#1b1b1b">16 × 16 → 32</text>
 <path d="M135,675 L160,675 L160,700 L185,700" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -114,7 +114,7 @@
 <path d="M334.0,722.0 L346.0,708.0" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="340.0" y="705.0" font-size="12" text-anchor="middle" fill="#1b1b1b" font-weight="bold">32</text>
 <text x="340.0" y="735.0" font-size="11" text-anchor="middle" fill="#333">p</text>
-<rect x="430" y="680" width="160" height="70" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="430" y="680" width="160" height="70" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="510.0" y="713.12" font-size="16" text-anchor="middle" fill="#1b1b1b" font-weight="bold">× QINV</text>
 <text x="510.0" y="731.12" font-size="11" text-anchor="middle" fill="#1b1b1b">t = p[15:0] · (−3327)</text>
 <path d="M375,715 L430,715" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -124,7 +124,7 @@
 <text x="612.5" y="735.0" font-size="11" text-anchor="middle" fill="#333">t</text>
 <path d="M375,715 L400,715 L400,775 L630,775" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="520" y="769" font-size="11" text-anchor="middle" fill="#444">p (delayed)</text>
-<rect x="700" y="680" width="180" height="90" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="700" y="680" width="180" height="90" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="790.0" y="715.8" font-size="15" text-anchor="middle" fill="#1b1b1b" font-weight="bold">(p − t·q) &gt;&gt; 16</text>
 <text x="790.0" y="733.8" font-size="11" text-anchor="middle" fill="#1b1b1b">Montgomery result</text>
 <text x="790.0" y="747.8" font-size="11" text-anchor="middle" fill="#1b1b1b">q = 3329</text>
@@ -136,9 +136,9 @@
 <text x="902.5" y="745.0" font-size="11" text-anchor="middle" fill="#333">t</text>
 <path d="M135,845 L925,845" fill="none" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="530" y="839" font-size="11" text-anchor="middle" fill="#444">r[j] delayed 3 cycles</text>
-<rect x="990" y="680" width="110" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="990" y="680" width="110" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1045.0" y="717.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">+</text>
-<rect x="990" y="780" width="110" height="60" rx="0" fill="#e7e7e7" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="990" y="780" width="110" height="60" rx="0" fill="#fff2cc" stroke="#1b1b1b" stroke-width="1.4"/>
 <text x="1045.0" y="817.04" font-size="22" text-anchor="middle" fill="#1b1b1b" font-weight="bold">−</text>
 <path d="M935,725 L960,725 L960,700 L990,700" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
 <path d="M960,725 L960,800 L990,800" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#ah)"/>
@@ -154,5 +154,6 @@
 <text x="1150.0" y="830.0" font-size="11" text-anchor="middle" fill="#333">new r[j+len]</text>
 <text x="1220" y="715" font-size="12" text-anchor="start" fill="#1b1b1b">to write-back</text>
 <text x="1220" y="815" font-size="12" text-anchor="start" fill="#1b1b1b">to write-back</text>
-<text x="750.0" y="915" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 7.  (a) NTT core with 16 butterflies per cycle; (b) the pipelined Cooley–Tukey butterfly with Montgomery reduction.</text>
+<text x="750.0" y="915" font-size="17" text-anchor="middle" fill="#1b1b1b" font-family="'Times New Roman', Times, 'DejaVu Serif', serif">Fig. 8.  (a) NTT core with 16 butterflies per cycle; (b) the pipelined Cooley–Tukey butterfly with Montgomery reduction.</text>
+
 </svg>

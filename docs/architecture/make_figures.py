@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Paper-style architecture figures of ML-KEM-768 on Ara (PQC-only build).
 
-Writes one SVG per figure next to this script:
-  fig1_system.svg     CVA6 + Ara + memory system
-  fig2_lane.svg       one Ara lane with its PQC unit
-  fig3_pqc_unit.svg   datapath of the PQC unit (vfu_pqc)
-  fig4_keccak.svg     Keccak sponge and Keccak-f[1600] core
-  fig5_ntt.svg        NTT core and its pipelined butterfly
-  fig6_basemul.svg    base multiply-accumulate unit
-  fig7_control.svg    PQC unit control FSM and the flow of one VPQC instruction
-  table1_isa.svg      VPQC instruction set
-  table2_ops.svg      ML-KEM-768 operations on the system
+Writes one SVG per figure next to this script (final names, after renumber()):
+  fig1_overview.svg   CVA6 + Ara and the PQC unit, with its gather / compute / scatter phases
+  fig2_system.svg     CVA6 + Ara + memory system, steps 1-7 of one instruction
+  fig3_lane.svg       one Ara lane with its PQC unit
+  fig4_pqc_unit.svg   datapath of the PQC unit (vfu_pqc) with its phases
+  fig5_mlkem.svg      ML-KEM-768 KeyGen / Encaps / Decaps mapped onto VPQC instructions
+  fig6_keccak.svg     Keccak sponge and Keccak-f[1600] core
+  fig7_samplers.svg   rejection sampler and CBD sampler
+  fig8_ntt.svg        NTT core and its pipelined butterfly
+  fig9_basemul.svg    base multiply-accumulate unit
+  fig10_control.svg   PQC unit control FSM and the flow of one VPQC instruction
+  table1..3_*.svg     VPQC instruction set, ML-KEM-768 results, comparison
 
 Every width and size is taken from the RTL (ara_soc.sv, ara.sv, lane/*.sv,
 lane/vfu_pqc.sv, pqc/*.v) for config/pqc_min.mk: NrLanes = 2, VLEN = 16384,
@@ -21,7 +23,9 @@ Drawing conventions (as in journal block diagrams):
   - a bus is a line with a short slash and its width in bits next to it;
   - memories / register files are drawn with horizontal row lines;
   - multiplexers are trapezoids, pipeline registers are narrow bars;
-  - dashed outlines group blocks, grey dashed blocks are removed in this build.
+  - dashed outlines group blocks, grey dashed blocks are removed in this build;
+  - fill colour = function group (colour key in the figures);
+  - black numbered circles mark the order of the data flow.
 """
 import math
 import os
@@ -33,12 +37,13 @@ SERIF = "'Times New Roman', Times, 'DejaVu Serif', serif"
 INK = "#1b1b1b"
 CTRL = "#6a6a6a"
 F_BLOCK = "#e7e7e7"
-F_PQC = "#d6d6d6"      # PQC unit and its sub-blocks
-F_HASH = "#e7e7e7"
-F_SAMP = "#e7e7e7"
-F_NTT = "#e7e7e7"
-F_CODEC = "#e7e7e7"
-F_FO = "#e7e7e7"
+# Function-group colours, used the same way in every figure and in the colour key.
+F_PQC = "#fbe5d6"      # PQC unit, element-wise datapath
+F_HASH = "#cfe2f3"     # Keccak / SHA-3 / SHAKE
+F_SAMP = "#d9ead3"     # rejection and CBD samplers
+F_NTT = "#fff2cc"      # NTT, inverse NTT, base multiplication
+F_CODEC = "#e6d7f0"    # encode / decode / compress
+F_FO = "#dde4e8"       # Fujisaki-Okamoto helpers (compare, cmov)
 F_MEM = "#ffffff"
 F_CPU = "#f6f6f6"
 F_RM = "#ffffff"
@@ -246,7 +251,41 @@ class Fig:
                 self.preg(x + 23, yy - 10, 20)
             self.t(x + 58, yy + 5, s, 13, anchor="start")
 
+    # ---------------------------------------------------------------- annotation
+    def badge(self, x, y, n, r=12):
+        """Black numbered circle that marks a step of the data flow."""
+        self.o.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{INK}"/>')
+        self.t(x, y + 5, str(n), 14, bold=True, color="white")
+
+    def phase(self, x0, x1, y, n, text, h=32, drop=0):
+        """Phase band above a region of a datapath: numbered badge plus a short description.
+
+        drop > 0 adds a short dashed pointer from the band down into its region."""
+        if drop:
+            self.arrow([((x0 + x1) / 2, y + h), ((x0 + x1) / 2, y + h + drop)], ctrl=True)
+        self.rect(x0, y, x1 - x0, h, "#f4f4f4", "#9a9a9a", 1.0, rx=6)
+        self.badge(x0 + 20, y + h / 2, n)
+        self.t(x0 + 40, y + h / 2 + 5, text, 14, anchor="start")
+
+    def colour_key(self, x, y, items=None, cols=1, dx=230, dy=24, title="Function groups"):
+        """Colour key of the function groups (fill colour -> meaning)."""
+        items = items or [(F_HASH, "Hashing (Keccak)"), (F_SAMP, "Sampling"), (F_NTT, "Polynomial arithmetic"),
+                          (F_CODEC, "Encode / compress"), (F_FO, "FO helpers"), (F_PQC, "Element-wise / PQC unit")]
+        if title:
+            self.t(x, y, title, 13, anchor="start", bold=True)
+            y += 14
+        for i, (c, s) in enumerate(items):
+            xx, yy = x + (i % cols) * dx, y + (i // cols) * dy
+            self.rect(xx, yy, 30, 16, c, INK, 1.0)
+            self.t(xx + 38, yy + 13, s, 12.5, anchor="start")
+
+    def shift(self, dy):
+        """Move everything drawn after this call down by dy (room for phase bands on top)."""
+        self.o.append(f'<g transform="translate(0,{dy})">')
+        self.groups = getattr(self, "groups", 0) + 1
+
     def save(self, name):
+        self.o.append("</g>" * getattr(self, "groups", 0))
         self.o.append("</svg>")
         with open(os.path.join(HERE, name), "w") as f:
             f.write("\n".join(self.o))
@@ -254,7 +293,7 @@ class Fig:
 
 # ==================================================================== Fig. 1
 def fig1():
-    f = Fig(1500, 1000)
+    f = Fig(1500, 1060)
     # CVA6
     f.group(40, 80, 250, 330, "CVA6 (RV64IMAC)", fill=F_CPU, dash=None)
     for i, (n, s) in enumerate([("Frontend", "PC gen, I$ 16 KiB"), ("Decode", "RVC expand"),
@@ -328,10 +367,25 @@ def fig1():
     f.blk(750, 820, 220, 100, "Control regs", ["exit code, counters"])
     f.bus([(860, 764), (860, 820)], 32, frac=0.5, both=True)
 
-    f.legend(1110, 720, [("bus", "data bus, width in bits"), ("ctrl", "control"),
-                         ("pqc", "added PQC hardware"), ("mem", "memory / register file"),
-                         ("removed", "removed in PQC-only build")])
-    f.caption("Fig. 1.  System architecture: CVA6 host core and the Ara vector processor with one PQC unit in each lane.")
+    # numbered steps: how one VPQC instruction travels through the system
+    for n, (x, y) in enumerate([(195, 640), (304, 100), (590, 685), (545, 216), (980, 118), (452, 572), (320, 196)], 1):
+        f.badge(x, y, n)
+    f.rect(1070, 680, 420, 236, "#fafafa", INK, 1.2, rx=6)
+    f.t(1085, 704, "How one ML-KEM step executes", 15, anchor="start", bold=True)
+    steps = ["CVA6 fetches the ML-KEM program from L2",
+             "CVA6 sends each vector / VPQC instruction to Ara",
+             "vle64.v: VLSU loads the operands L2 → VRF",
+             "Sequencer issues the instruction to both lanes",
+             "PQC unit: gather → compute → scatter (Fig. 3)",
+             "vse64.v: VLSU stores the result VRF → L2",
+             "Ara reports completion, CVA6 issues the next"]
+    for i, s_ in enumerate(steps):
+        f.badge(1097, 732 + i * 26, i + 1, r=10)
+        f.t(1116, 737 + i * 26, s_, 13, anchor="start")
+    f.legend(70, 970, [("bus", "data bus, width in bits"), ("ctrl", "control")])
+    f.legend(400, 970, [("pqc", "added PQC hardware"), ("mem", "memory / register file")])
+    f.legend(730, 970, [("removed", "removed in PQC-only build")])
+    f.caption("Fig. 1.  System architecture: CVA6 host core and Ara with one PQC unit per lane; steps 1–7 follow one instruction.")
     f.save("fig1_system.svg")
 
 
@@ -397,7 +451,12 @@ CODEC = [("ToBytes", "12,288 → 9,216"), ("FromBytes", "9,216 → 12,288"),
 
 
 def fig3():
-    f = Fig(1780, 1230)
+    f = Fig(1780, 1285)
+    # the three phases of every buffered VPQC instruction, over the part of the datapath they use
+    f.phase(20, 470, 8, 1, "Gather: PqcA / PqcB words → bufA / bufB", drop=52)
+    f.phase(490, 1230, 8, 2, "Launch one start pulse, compute in the block selected by op (n_in → n_out words)", drop=52)
+    f.phase(1250, 1760, 8, 3, "Scatter: result → outbuf → VRF, 1 word / cycle", drop=52)
+    f.shift(55)
     f.group(20, 40, 1740, 1130, "PQC unit (vfu_pqc)", fill="#fffdfb")
     # inputs
     f.bus([(0, 250), (230, 250)], 64, frac=0.55, label="PqcA")
@@ -486,7 +545,8 @@ def fig3():
     f.arrow([(1370, 215), (1290, 215), (1290, 150)], ctrl=True, head=False)
     f.t(1330, 207, "start / done", 11, color=CTRL)
 
-    f.caption("Fig. 3.  Datapath of the PQC unit. Numbers inside blocks are input → output widths in bits.", y=1205)
+    f.colour_key(222, 690, dy=26)
+    f.caption("Fig. 3.  PQC unit datapath and its three phases (top). Numbers in the blocks are input → output widths in bits.", y=1205)
     f.save("fig3_pqc_unit.svg")
 
 
@@ -854,7 +914,12 @@ def stack(f, x, y, w, h, name, n_label=None, depth=2, fill=F_BLOCK, size=15, sub
 
 
 def fig_overview():
-    f = Fig(1720, 800)
+    f = Fig(1720, 840)
+    # what happens inside the PQC unit for every VPQC instruction, left to right
+    f.phase(470, 845, 4, 1, "Gather operand words into bufA / bufB", drop=40)
+    f.phase(865, 1320, 4, 2, "Compute in the block selected by op", drop=40)
+    f.phase(1340, 1700, 4, 3, "Scatter outbuf to the VRF, 64 b / cycle", drop=40)
+    f.shift(40)
     # ---- left: the whole system, small
     f.rect(20, 140, 400, 500, "white", INK, 1.4, rx=26)
     f.blk(40, 175, 120, 90, "CVA6", ["RV64 core"], size=17)
@@ -867,7 +932,7 @@ def fig_overview():
         f.rect(245, y, 120, 130, "white", INK, 1.2)
         f.t(305, y + 18, f"Lane {k}", 13, bold=True)
         f.blk(255, y + 28, 100, 36, "VRF", size=12)
-        f.blk(255, y + 74, 100, 44, "PQC unit", size=13, fill="#bdbdbd")
+        f.blk(255, y + 74, 100, 44, "PQC unit", size=13, fill=F_PQC)
     # thick interface arrows (grey, double)
     def thick(x0, y0, x1, y1):
         f.o.append(f'<path d="M{x0},{y0} L{x1},{y1}" stroke="#bbbbbb" stroke-width="9" fill="none" '
@@ -912,34 +977,34 @@ def fig_overview():
 
     BX = 900
     rows = [  # (y, name, in, out, stacked count, sub)
-        (85, "Keccak sponge", "≤ 9,472", "≤ 6,720", "× 6", ()),
-        (180, None, "4,096", "4,096", None, ()),
-        (300, "BaseMul-Acc", "2 × 12,288", "4,096", "× 3", ()),
-        (390, None, "≤ 6,720", "≤ 4,105", None, ()),
-        (480, "Encode / Compress", "≤ 12,288", "≤ 12,288", "× 8", ()),
-        (570, "CT compare, CMOV", "≤ 2 × 8,704", "≤ 256", None, ()),
+        (85, "Keccak sponge", "≤ 9,472", "≤ 6,720", "× 6", F_HASH),
+        (180, None, "4,096", "4,096", None, F_NTT),
+        (300, "BaseMul-Acc", "2 × 12,288", "4,096", "× 3", F_NTT),
+        (390, None, "≤ 6,720", "≤ 4,105", None, F_SAMP),
+        (480, "Encode / Compress", "≤ 12,288", "≤ 12,288", "× 8", F_CODEC),
+        (570, "CT compare, CMOV", "≤ 2 × 8,704", "≤ 256", None, F_FO),
     ]
-    for y, name, wi, wo, n, sub in rows:
+    for y, name, wi, wo, n, fl in rows:
         h = 60
         if name:
             if n:
-                stack(f, BX, y, 260, h, name, n)
+                stack(f, BX, y, 260, h, name, n, fill=fl)
             else:
-                f.blk(BX, y, 260, h, name, size=15)
+                f.blk(BX, y, 260, h, name, size=15, fill=fl)
         f.bus([(850, y + h / 2), (BX, y + h / 2)], wi, frac=0.5, lsize=11)
         x_out = 1290 if name is None and y == 180 else BX + 300
         f.bus([(x_out, y + h / 2), (1360, y + h / 2)], wo, frac=0.45, lsize=11)
     # NTT core (dashed group, like the paper)
     f.rect(BX - 10, 162, 400, 98, "none", INK, 1.3, "6,4")
     f.t(BX + 190, 254, "NTT Core", 14, bold=True)
-    f.blk(BX, 172, 100, 60, "Operand", ["select"], size=13, ssize=13)
-    stack(f, BX + 115, 180, 120, 52, "Butterfly × 16", None, depth=2, size=13)
-    f.blk(BX + 270, 172, 100, 60, "Write-", ["back"], size=13, ssize=13)
+    f.blk(BX, 172, 100, 60, "Operand", ["select"], size=13, ssize=13, fill=F_NTT)
+    stack(f, BX + 115, 180, 120, 52, "Butterfly × 16", None, depth=2, size=13, fill=F_NTT)
+    f.blk(BX + 270, 172, 100, 60, "Write-", ["back"], size=13, ssize=13, fill=F_NTT)
     # samplers
-    f.blk(BX, 390, 125, 60, "Rejection", ["sampler"], size=14, ssize=14)
-    f.blk(BX + 135, 390, 125, 60, "CBD", ["sampler"], size=14, ssize=14)
+    f.blk(BX, 390, 125, 60, "Rejection", ["sampler"], size=14, ssize=14, fill=F_SAMP)
+    f.blk(BX + 135, 390, 125, 60, "CBD", ["sampler"], size=14, ssize=14, fill=F_SAMP)
     # element-wise path straight from the operand ports
-    f.blk(BX, 660, 260, 60, "Element-wise × 4", size=15)
+    f.blk(BX, 660, 260, 60, "Element-wise × 4", size=15, fill=F_PQC)
     f.line([(500, 150), (500, 690), (BX, 690)], sw=1.6)
     f.dot(500, 150)
     f.arrow([(BX - 20, 690), (BX, 690)])
@@ -971,7 +1036,8 @@ def fig_overview():
     f.t(X + 2, 670, "Done", 12, anchor="start", bold=True)
     f.arrow([(820, 615), (845, 615)], ctrl=True)
     f.t(735, 690, "start / done / elem_cnt", 11, color=CTRL)
-    f.caption("Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit added to every Ara lane (right).", y=790)
+    f.colour_key(30, 668, cols=2, dx=195, dy=22)
+    f.caption("Fig. 1.  Architecture overview: CVA6 and Ara (left) and the PQC unit in every lane (right), with its three phases 1–3.", y=790)
     f.save("fig1_overview.svg")
 
 
@@ -984,20 +1050,20 @@ def fig_samplers():
     f.bus([(170, 205), (220, 205)], "6,720", frac=0.5, lsize=11)
     f.mux(220, 140, 40, 130, "12 B", sel="cycle (0 … 69)", size=11)
     f.bus([(260, 205), (310, 205)], 96, frac=0.5)
-    f.blk(310, 165, 110, 80, "Split", ["8 × 12 b"], size=14)
+    f.blk(310, 165, 110, 80, "Split", ["8 × 12 b"], size=14, fill=F_SAMP)
     f.bus([(420, 205), (480, 205)], "8 × 12", frac=0.5, lsize=11)
-    stack(f, 480, 170, 120, 70, "COMP", "× 8", depth=2)
+    stack(f, 480, 170, 120, 70, "COMP", "× 8", depth=2, fill=F_SAMP)
     f.t(540, 270, "candidate < q (3329)", 11)
     f.bus([(600, 205), (680, 205)], "8 × 12", frac=0.5, lsize=11)
-    f.blk(680, 150, 150, 110, "Compaction", ["prefix sum,", "order-preserving"], size=15)
+    f.blk(680, 150, 150, 110, "Compaction", ["prefix sum,", "order-preserving"], size=15, fill=F_SAMP)
     f.arrow([(600, 228), (640, 228), (640, 240), (680, 240)])
     f.t(655, 258, "valid 8", 11, bold=True)
     f.bus([(830, 190), (900, 190)], "8 × 16", frac=0.5, lsize=11)
     f.bus([(830, 235), (900, 235)], 4, frac=0.5, label="count", lsize=11)
-    f.blk(900, 160, 130, 100, "Take", ["min(count,", "256 − ctr)"], size=15)
+    f.blk(900, 160, 130, 100, "Take", ["min(count,", "256 − ctr)"], size=15, fill=F_SAMP)
     f.bus([(1030, 205), (1100, 205)], "≤ 8 × 16", frac=0.5, lsize=11)
     f.mem(1100, 80, 140, 250, "r", ["256 × 16 b"], rows=8)
-    f.blk(940, 300, 110, 50, "ctr", ["9 b"], size=14)
+    f.blk(940, 300, 110, 50, "ctr", ["9 b"], size=14, fill=F_SAMP)
     f.arrow([(990, 300), (990, 260)], ctrl=True)
     f.arrow([(1050, 325), (1170, 325), (1170, 330)], ctrl=True)
     f.t(1110, 316, "write address", 11, color=CTRL)
@@ -1009,11 +1075,11 @@ def fig_samplers():
     f.t(40, 440, "(b) Centred binomial sampler, η = 2 (noise polynomials)", 15, anchor="start", bold=True)
     f.mem(40, 480, 130, 160, "PRF output", ["128 B"], rows=5)
     f.bus([(170, 560), (230, 560)], "1,024", frac=0.5, lsize=11)
-    f.blk(230, 520, 110, 80, "Split", ["256 × 4 b"], size=14)
+    f.blk(230, 520, 110, 80, "Split", ["256 × 4 b"], size=14, fill=F_SAMP)
     f.bus([(340, 545), (420, 545)], 2, frac=0.5)
     f.bus([(340, 580), (420, 580)], 2, frac=0.5, side=-1)
-    f.blk(420, 520, 70, 40, "HW", size=14)
-    f.blk(420, 565, 70, 40, "HW", size=14)
+    f.blk(420, 520, 70, 40, "HW", size=14, fill=F_SAMP)
+    f.blk(420, 565, 70, 40, "HW", size=14, fill=F_SAMP)
     f.bus([(490, 540), (560, 540), (560, 552), (580, 552)], 2, frac=0.5)
     f.bus([(490, 585), (560, 585), (560, 572), (580, 572)], 2, frac=0.5, side=-1)
     f.circle_op(594, 562, "−")
@@ -1022,29 +1088,114 @@ def fig_samplers():
     f.t(515, 489, "× 256 (all in one cycle)", 12, bold=True)
     f.mem(690, 480, 140, 160, "r", ["256 × 16 b"], rows=5)
     f.bus([(830, 560), (920, 560)], "4,096", frac=0.5, lsize=11)
-    f.blk(980, 500, 120, 40, "HW", size=14)
+    f.blk(980, 500, 120, 40, "HW", size=14, fill=F_SAMP)
     f.t(1110, 526, "Hamming weight of 2 bits (0, 1 or 2)", 13, anchor="start")
-    f.blk(980, 560, 120, 40, "COMP", size=14)
+    f.blk(980, 560, 120, 40, "COMP", size=14, fill=F_SAMP)
     f.t(1110, 586, "comparator with q = 3329", 13, anchor="start")
     f.rect(960, 485, 450, 130, "none", INK, 1.0)
     f.t(975, 480, "Legend", 12, bold=True, anchor="start")
-    f.caption("Fig. 6.  (a) Rejection sampler with 8 parallel comparators; (b) centred binomial sampler for η = 2.", y=680)
+    f.caption("Fig. 7.  (a) Rejection sampler with 8 parallel comparators; (b) centred binomial sampler for η = 2.", y=680)
     f.save("fig_samplers.svg")
 
 
+# ==================================================================== ML-KEM mapping
+# One entry per VPQC instruction type issued by apps/mlkem/main.c: (label, count, colour).
+H, S, P, C, O, E = F_HASH, F_SAMP, F_NTT, F_CODEC, F_FO, F_PQC
+MLKEM = [
+    ("KeyGen", "58 VPQC instructions · 28,353 cycles", ["d  (32 B)", "z  (32 B)"], ["pk  1,184 B", "sk  2,400 B"], [
+        (["Expand seed"], [("SHA3-512  G", 1, H)], "ρ, σ"),
+        (["Generate matrix A"], [("SHAKE128 XOF", 9, H), ("Rejection", 9, S)], "A  (3 × 3 polys)"),
+        (["Sample noise s, e"], [("SHAKE256 PRF", 6, H), ("CBD  η = 2", 6, S)], "s, e  (6 polys)"),
+        (["Transform s, e", "to NTT domain"], [("NTT", 6, P), ("Reduce", 6, E)], "ŝ, ê"),
+        (["t = A ∘ s + e"], [("BaseMul-Acc", 3, P), ("ToMont", 3, E), ("Add", 3, E), ("Reduce", 3, E)], "t̂  (3 polys)"),
+        (["Encode keys"], [("ToBytes", 2, C), ("SHA3-256  H(pk)", 1, H)], "pk, sk"),
+    ]),
+    ("Encaps", "61 VPQC instructions · 28,308 cycles", ["pk  (1,184 B)", "m  (32 B)"], ["ct  1,088 B", "ss = K  32 B"], [
+        (["Derive K, r"], [("SHA3-256  H(pk)", 1, H), ("SHA3-512  G", 1, H)], "K, r"),
+        (["Decode pk, m"], [("FromBytes", 1, C), ("FromMsg", 1, C)], "t̂, m (poly)"),
+        (["Generate matrix A"], [("SHAKE128 XOF", 9, H), ("Rejection", 9, S)], "A"),
+        (["Sample r, e1, e2"], [("SHAKE256 PRF", 7, H), ("CBD  η = 2", 7, S)], "r, e1, e2"),
+        (["Transform r", "to NTT domain"], [("NTT", 3, P), ("Reduce", 3, E)], "r̂"),
+        (["u = Aᵀr + e1", "v = tᵀr + e2 + m"], [("BaseMul-Acc", 4, P), ("Inverse NTT", 4, P), ("Add", 5, E),
+                                                ("Reduce", 4, E)], "u, v"),
+        (["Compress"], [("Compress du", 1, C), ("Compress dv", 1, C)], "ct = (c1, c2)"),
+    ]),
+    ("Decaps", "77 VPQC instructions · 38,252 cycles", ["sk  (2,400 B)", "ct  (1,088 B)"], ["ss  32 B"], [
+        (["Decode sk, ct"], [("FromBytes", 1, C), ("Decompress du", 1, C), ("Decompress dv", 1, C)], "ŝ, u, v"),
+        (["Transform u", "to NTT domain"], [("NTT", 3, P), ("Reduce", 3, E)], "û"),
+        (["m′ = v − sᵀu"], [("BaseMul-Acc", 1, P), ("Inverse NTT", 1, P), ("Sub", 1, E), ("Reduce", 1, E),
+                            ("ToMsg", 1, C)], "m′  (32 B)"),
+        (["Derive K′, r′"], [("SHA3-512  G", 1, H)], "K′, r′"),
+        (["Re-encrypt m′"], [("Encaps steps 2 – 7", 59, "#f2f2f2")], "c′  (1,088 B)"),
+        (["Verify, select ss"], [("CT compare", 1, O), ("SHAKE256  J(z ‖ c)", 1, H), ("CMOV", 1, O)],
+         "ss = (c = c′) ? K′ : J"),
+    ]),
+]
+
+
+def fig_mlkem():
+    W = 1910
+    SW, GAP, X0 = 178, 30, 232            # stage width, gap between stages, first stage x
+    XO = X0 + 7 * (SW + GAP) - GAP + 36   # output column, the same for all three rows
+    CH, CS = 22, 27                        # chip height and pitch
+    heights = []
+    for _, _, _, _, stages in MLKEM:
+        heights.append(max(len(t) * 17 + 22 + len(ch) * CS + 30 for t, ch, _ in stages))
+    H = 30 + sum(h + 70 for h in heights) + 120
+    f = Fig(W, H)
+    y = 20
+    for (name, stats, ins, outs, stages), bh in zip(MLKEM, heights):
+        # row frame and title
+        f.rect(14, y, W - 28, bh + 58, "#fbfbfb", "#9a9a9a", 1.0, rx=8)
+        f.t(30, y + 24, name, 18, anchor="start", bold=True)
+        f.t(30 + len(name) * 10 + 22, y + 24, stats, 14, anchor="start", color="#333")
+        by = y + 40
+        # inputs
+        f.blk(30, by, 160, bh, "Input", ins, fill="white", size=14, ssize=13)
+        f.bus([(190, by + bh / 2), (X0, by + bh / 2)])
+        for i, (title, chips, prod) in enumerate(stages):
+            x = X0 + i * (SW + GAP)
+            f.rect(x, by, SW, bh, "white", INK, 1.3)
+            f.badge(x + 2, by + 2, i + 1, r=11)
+            for k, tl in enumerate(title):
+                f.t(x + SW / 2, by + 20 + k * 17, tl, 13.5, bold=True)
+            cy = by + 14 + len(title) * 17
+            for lab, n, col in chips:
+                f.rect(x + 8, cy, SW - 16, CH, col, "#555", 1.0, rx=3)
+                f.t(x + 14, cy + 16, lab, 12, anchor="start")
+                f.t(x + SW - 14, cy + 16, f"× {n}", 12, anchor="end", bold=True)
+                cy += CS
+            f.t(x + SW / 2, by + bh - 10, "→ " + prod, 12.5, italic=True, color="#333")
+            nxt = x + SW + GAP if i < len(stages) - 1 else XO
+            f.bus([(x + SW, by + bh / 2), (nxt, by + bh / 2)])
+        f.blk(XO, by, 150, bh, "Output", outs, fill="white", size=14, ssize=13)
+        y += bh + 70
+    # key
+    f.colour_key(30, y + 6, cols=7, dx=262, title="Chip colour = PQC-unit block that executes the instruction",
+                 items=[(F_HASH, "Hashing (Keccak)"), (F_SAMP, "Sampling"), (F_NTT, "Polynomial arithmetic"),
+                        (F_CODEC, "Encode / compress"), (F_FO, "FO helpers"), (F_PQC, "Element-wise"),
+                        ("#f2f2f2", "Sequence of instructions")])
+    f.t(30, y + 66, "Each chip is one VPQC instruction type, × N = number of times it is issued.  Between instructions the "
+        "polynomials stay in L2 memory; every instruction is vle64 → VPQC → vse64 (Fig. 2, steps 3, 5, 6).", 13, anchor="start")
+    f.caption("Fig. 5.  ML-KEM-768 KeyGen, Encaps and Decaps mapped onto the instructions of the PQC unit (FIPS 203, K = 3).",
+              y=H - 16)
+    f.save("fig_mlkem.svg")
+
+
 # ---------------------------------------------------------------- numbering
-ORDER = [  # (generator output, final file, figure number before -> after)
+ORDER = [  # (generator output, final file, figure number before -> after; None = caption already final)
     ("fig1_overview.svg", "fig1_overview.svg", None),
     ("fig1_system.svg", "fig2_system.svg", 1),
     ("fig2_lane.svg", "fig3_lane.svg", 2),
     ("fig3_pqc_unit.svg", "fig4_pqc_unit.svg", 3),
-    ("fig4_keccak.svg", "fig5_keccak.svg", 4),
-    ("fig_samplers.svg", "fig6_samplers.svg", None),
-    ("fig5_ntt.svg", "fig7_ntt.svg", 5),
-    ("fig6_basemul.svg", "fig8_basemul.svg", 6),
-    ("fig7_control.svg", "fig9_control.svg", 7),
+    ("fig_mlkem.svg", "fig5_mlkem.svg", None),
+    ("fig4_keccak.svg", "fig6_keccak.svg", 4),
+    ("fig_samplers.svg", "fig7_samplers.svg", None),
+    ("fig5_ntt.svg", "fig8_ntt.svg", 5),
+    ("fig6_basemul.svg", "fig9_basemul.svg", 6),
+    ("fig7_control.svg", "fig10_control.svg", 7),
 ]
-RENUM = [(7, 9), (6, 8), (5, 7), (4, 5), (3, 4), (2, 3), (1, 2)]
+RENUM = [(7, 10), (6, 9), (5, 8), (4, 6), (3, 4), (2, 3), (1, 2)]
 
 
 def renumber():
@@ -1062,6 +1213,6 @@ def renumber():
 
 
 if __name__ == "__main__":
-    fig_overview(); fig1(); fig2(); fig3(); fig4(); fig_samplers(); fig5(); fig6(); fig7(); tables()
+    fig_overview(); fig1(); fig2(); fig3(); fig_mlkem(); fig4(); fig_samplers(); fig5(); fig6(); fig7(); tables()
     renumber()
     print("written")
