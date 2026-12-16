@@ -881,13 +881,21 @@ def tables():
           ["All 100 NIST KAT vectors pass on the full system (CVA6 + Ara, 2 lanes)."])
     table("table3_compare.svg", "TABLE III.  COMPARISON WITH PUBLISHED KYBER / ML-KEM DESIGNS",
           ("Design", "Technology, clock", "Level", "Cycles  KeyGen / Encaps / Decaps", "Time (µs)  KeyGen / Encaps / Decaps", "Area"),
-          [("This work: CVA6 + Ara (2 lanes) + PQC unit", "FPGA UltraScale+, 64.9 MHz†", "768", "28,353 / 28,308 / 38,252",
-            "436.9 / 436.2 / 589.4", "624k LUT, 412k FF, 576 DSP, 156 BRAM"),
+          [("This work: CVA6 + Ara (2 lanes) + PQC unit", "FPGA UltraScale+, 38.9 MHz†", "768", "28,353 / 28,308 / 38,252",
+            "728.6 / 727.5 / 983.0", "622k LUT, 413k FF, 576 DSP, 156 BRAM"),
            ("VPQC [Xin et al., TCAS-I 2020]", "28 nm ASIC, 300 MHz", "512", "18,556 / 45,886 / 79,989",
             "61.9 / 153.0 / 266.6", "942k GE + 37k GE core, 12 KB SRAM"),
            ("", "", "1024", "39,689 / 81,569 / 136,475", "132.3 / 271.9 / 454.9", ""),
            ("Xing & Li [TCHES 2021], dedicated", "FPGA Artix-7, ≈ 161 MHz", "768", "6,316 / 7,925 / 10,049",
             "39.2 / 49.1 / 62.3", "7,412 LUT, 4,644 FF, 2 DSP, 3 BRAM"),
+           ("Bisheh-Niasar et al. [TCAS-I 2021], dedicated", "FPGA Artix-7, 115 MHz (level 1)", "768", "–",
+            "Encaps + Decaps: 209", "level 1: 18k LUT, 5k FF, 6 DSP, 15 BRAM"),
+           ("RISQrypt [ePrint 2026/312], unified ML-KEM/ML-DSA ‡", "FPGA/ASIC, masked", "768", "decaps ≈ 109,000 (masked)",
+            "–", "–"),
+           ("OpenTitan OTBN + Keccak [ePrint 2024/1192] ‡", "RISC-V SoC, ISA extension", "–", "up to 8.87× fewer than software",
+            "–", "+11.4 % core area"),
+           ("RISC-V GPGPU [arXiv 2609.22343] ‡", "FPGA ECP5 (projected)", "768", "≈ 17,344 (projected, ML-KEM total)",
+            "–", "≈ 724 LC (estimate)"),
            ("Sapphire [as quoted by VPQC]", "40 nm ASIC, 72 MHz", "512", "74,519 / 131,698 / 142,309",
             "1,035 / 1,829 / 1,977", "106k GE, 40.25 KB SRAM"),
            ("", "", "1024", "148,547 / 223,469 / 240,977", "2,063 / 3,104 / 3,347", ""),
@@ -896,10 +904,11 @@ def tables():
             "77.1 / 70.0 / 122.8", "23,069 LUT, 7,343 FF, 40 DSP, 9 BRAM"),
            ],
           [330, 230, 60, 270, 250, 300], ["start", "start", "middle", "middle", "middle", "start"],
-          ["† Fmax of one PQC unit after place and route on UltraScale+ (xcu250); the whole-Ara place and route is not finished, so its clock",
-           "   is not yet known. This work's area is Vivado synthesis of the whole SoC; the two PQC units are 2 × 281k LUT of it.",
-           "Levels differ: VPQC and Sapphire report Kyber-512/1024 (round 2), Xing & Li Kyber round 3, this work FIPS 203 ML-KEM-768.",
-           "Cycles of this work: Verilator simulation of the complete system, NIST KAT vector 0. ASIC and FPGA area are not comparable."])
+          ["† Fmax of the whole routed system on UltraScale+ (xcu250): 10 ns constraint, worst slack −15.7 ns, so 1000 / 25.7 ns = 38.9 MHz. The critical path",
+           "   (87 % wire delay) is in the polyvec base-multiply block of the PQC unit; a PQC unit alone reaches 64.9 MHz. Area is the routed whole-SoC result.",
+           "‡ Taken from the paper abstracts; the result tables of these three were not available, so entries are partial and not checked against the tables.",
+           "Bisheh-Niasar et al. report time as Encaps + Decaps (key generation offline); this work: 727.5 + 983.0 = 1,710 µs. Levels differ: VPQC and Sapphire report Kyber-512/1024 (round 2), Xing & Li Kyber round 3, this work FIPS 203 ML-KEM-768.",
+           "Cycles of this work: Verilator simulation of the complete system, NIST KAT vector 0. ASIC and FPGA area are not comparable."], h_extra=30)
 
 
 
