@@ -18,5 +18,20 @@ Synthesis utilization of the main blocks:
 | lane 0 / lane 1 | 289,893 / 289,001 |
 | PQC unit in lane 0 (`i_vfu_pqc`) | 280,749 |
 
-These are post-synthesis results. The timing estimate becomes final only after place and route;
-the routed screenshots (utilization, timing summary, device view) will be added when that run finishes.
+## After place and route
+
+The routed checkpoint (`opt_design`, `place_design`, `phys_opt_design`, `route_design`, 10 ns constraint)
+does **not** meet timing: worst setup slack −15.698 ns, so the estimated clock is
+1000 / (10 + 15.698) = **38.9 MHz**. Hold slack is met (+0.019 ns).
+
+| Screenshot | Shows |
+|---|---|
+| `ara_routed_1_device_placement.png` | routed design in the Vivado device view: the logic spreads over all four SLRs of the U250 |
+| `ara_routed_2_timing_summary.png` | design timing summary: WNS −15.698 ns, 181,074 failing setup endpoints, hold met |
+| `ara_routed_3_utilization.png` | routed utilization by hierarchy: 622,357 LUTs (36 %), 413,339 registers, 156 BRAM tiles, 576 DSPs |
+
+The worst path (25.7 ns, of which 22.5 ns is wire delay, 14 logic levels) starts in the polyvec
+base-multiply block of lane 0's PQC unit (`u_pvc`, serial group, output memory `out_mem_reg`). A single PQC
+unit placed and routed alone reaches 64.9 MHz, so the lower whole-system clock comes from placement
+across SLRs, not from the arithmetic itself. The "Loading device…" dialog in the screenshots is Vivado
+still reading the device database; the reports behind it are complete.
